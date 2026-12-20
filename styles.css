@@ -1270,3 +1270,20 @@ dialog:has(#mockMethod) .firmTools b{font-size:13px;font-weight:550}
 .portableBar .btn.text{padding-left:0}
 .importPreview .row{flex-wrap:wrap}
 }
+
+.aiModel,.aiInsight,.modelPanel{display:grid;gap:8px;line-height:1.7}
+.aiModel{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}
+.aiModel .text{padding:2px 0;min-height:30px}
+.aiModel b,.aiModel .text,.modelReason{font-size:13px}
+.aiModel small,.modelPanel small{line-height:1.65;color:#596b85;margin:0}
+.aiInsight{background:#eef5ff;padding:16px;border-radius:13px;border:1px solid #dae7fa;color:#1e53b3}
+.aiInsight p,.modelPanel p{margin:0}
+.modelPanel{gap:13px;font-size:14px}
+.modelPanel h3{margin:0}
+.modelPanel p{color:#3b506e;overflow-wrap:anywhere}
+.modelPanel .row{flex-wrap:wrap}
+#modelStatus{color:#1858c7;font-weight:600}
+#modelStatus:empty{display:none}
+.aiSettings{position:static;gap:15px}
+.modelReason{color:#8c531c}
+@media(max-width:680px){.aiSettings{gap:12px}.aiModel .between{flex-wrap:wrap}}

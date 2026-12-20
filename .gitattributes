@@ -1,0 +1,3 @@
+voice/whisper-base-q8/** -text
+*.wasm -text
+*.png -text
