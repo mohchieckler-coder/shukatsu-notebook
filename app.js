@@ -3690,8 +3690,10 @@ const coachUI=(()=>{
   currentLine='';
   if(!s.live||document.hidden)return pauseLive();
   if(!text)return pauseLive('没有听到回答，已关麦。准备好后可以继续。');
-  const cmd=text.replace(/[\p{P}\s]/gu,'');
-  if(/^(?:すみません|もう一度|もう一回|お手数ですが)*(?:もう一度|もう一回|もういちど|質問をもう一度|もう一度質問を)(?:お願いいたします|お願いします|おねがいします|聞かせてください|言ってください)?$/u.test(cmd)&&retries++<2){
+  // Accept common homophones from the streaming recognizer only for a whole utterance.
+  const cmd=text.normalize('NFKC').replace(/[\p{P}\s]/gu,'');
+  if(/^(?:すみません|すいません|お手数ですが)?(?:質問を|ご質問を)?(?:もう|も)(?:[一1](?:度|同|回|階|ど)|いちど|いっかい)(?:質問を)?(?:(?:お|御)?(?:願い|ねがい)(?:いたします|致します|します)|聞かせてください|言ってください)?$/u.test(cmd)){
+   if(retries++>=2)return pauseLive('已重复两次，暂时关麦。准备好后再继续。');
    return readTurn()
   }
   s.status='';s.seconds=secs;s.draft=text;s.source='日语对话';
