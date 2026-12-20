@@ -3040,6 +3040,502 @@ const browserText=(()=>{
 })();
 
 
+const dialogueBank = [
+  {
+    id: 'intro',
+    examples: ['大学では都市計画を専攻し、地域の交通について学んでいます。', '情報科学を学ぶ学生で、授業のほかに写真部で活動しています。'],
+    questions: ['今お話しになった中で、特に力を入れていることは何ですか。', '大学で学んだことを、仕事でどう生かしたいですか。'],
+    pattern: /専攻|大学では|学部|学んでいます|と申します|学ぶ学生/iu
+  },
+  {
+    id: 'school',
+    examples: ['実験に多くの時間を使える点にひかれて、この学科を選びました。', '地域の方と一緒に学べる授業があり、今の大学に進学しました。'],
+    questions: ['進学先を選ぶとき、ほかにどんな点を比べましたか。', '実際に学んでみて、入学前の印象と違った点はありますか。'],
+    pattern: /進学先|進学|学科|学部|専攻を|授業に/iu
+  },
+  {
+    id: 'research-theme',
+    examples: ['卒業研究では、買い物の際に商品を選ぶ決め手を調べています。', 'ゼミでは、自然災害の後に地域のお店が営業を再開する過程を研究しています。', '今は都市の交通について研究しています。'],
+    questions: ['そのテーマに注目したきっかけを教えてください。', 'その研究は、どんな人の役に立ちそうですか。'],
+    pattern: /研究テーマ|卒業研究|研究しています|論文|ゼミ|研究対象|卒論/iu
+  },
+  {
+    id: 'research-method',
+    examples: ['同じ条件で二つの素材を比べ、温度の変化を記録しました。', '利用者を年代別に分けて、回答の傾向に違いがあるかを分析しました。'],
+    questions: ['その調べ方を選んだ理由は何ですか。', '今の方法では確かめにくい点もありますか。'],
+    pattern: /実験|比較|調査|データ|記録|仮説|分析/iu
+  },
+  {
+    id: 'research-findings',
+    examples: ['調べてみると、値段よりも受け取りやすさを重視する人が多いと分かりました。', '予想に反して、説明を短くしたほうが間違いが減りました。'],
+    questions: ['その結果をどう解釈していますか。', '次に調べるなら、どんな点を確かめたいですか。'],
+    pattern: /予想|分かった|わかりました|傾向|明らか|結果から|意外|分かりました/iu
+  },
+  {
+    id: 'strength',
+    examples: ['私の強みは、初めて会う人とも自然に会話を始められることです。', '複雑な仕組みを分かりやすく説明するのが得意です。', '相手の立場で考えられるのが私の長所です。'],
+    questions: ['その強みが役に立った場面を一つ挙げていただけますか。', 'その持ち味を、どんな仕事で発揮したいですか。'],
+    pattern: /強み|得意|長所|自信|持ち味|長所|自分の強さ/iu
+  },
+  {
+    id: 'weakness',
+    examples: ['自分の弱みは、気になることがあると一人で抱え込んでしまう点です。', '大勢の前でとっさに質問に答えるのは少し苦手です。', '短所は、心配しすぎて決断が遅くなることです。'],
+    questions: ['その点を補うために、今はどんな工夫をしていますか。', 'どんな場面で特に難しさを感じますか。'],
+    pattern: /苦手|短所|弱み|しがち|しまう|課題だと|不得意|自信がない/iu
+  },
+  {
+    id: 'peer-feedback',
+    examples: ['友人からは、細かい変化によく気づく人だと言われます。', '周りからは、急な予定変更にも落ち着いて対応すると言われました。'],
+    questions: ['周りの方がそう感じたのは、どんな場面だと思いますか。', 'ご自身でも同じように感じますか。'],
+    pattern: /言われ|周りから|友人から|評価され|周囲の人/iu
+  },
+  {
+    id: 'learning',
+    examples: ['分からないところは入門書で調べ、小さな課題を解きながら覚えています。', '授業で扱わなかった分野なので、独学で基礎から勉強しました。', '経験がなかったので、本を読みながら自分で学びました。'],
+    questions: ['身についたかどうかは、どうやって確かめていますか。', '学ぶ中で一番時間がかかったのはどんなところですか。'],
+    pattern: /身につけ|学び方|練習|勉強|独学|勉強会|学習|覚えて|入門書|自分で学|繰り返し/iu
+  },
+  {
+    id: 'motivation',
+    examples: ['毎日の練習を続けるために、小さな目標を決めて手帳に書いています。', '仲間と進み具合を報告し合うことが、続ける励みになりました。', '朝の練習を習慣にしています。'],
+    questions: ['やる気が出ない日は、どうしていますか。', '続けてきて、どんな変化を感じますか。'],
+    pattern: /毎日|目標を|続ける|継続|習慣|やる気|励み|続けています|毎朝/iu
+  },
+  {
+    id: 'student-activity',
+    examples: ['学生時代に最も力を入れたのは、地域の清掃活動です。', '大学では演劇サークルの舞台づくりに打ち込みました。'],
+    questions: ['その活動を始めたきっかけは何ですか。', '特に印象に残っている出来事を教えてください。'],
+    pattern: /学生時代|力を入れ|熱中|打ち込|学生生活|サークル/iu
+  },
+  {
+    id: 'team',
+    examples: ['チームで協力して、地元の商店を紹介する冊子を作りました。', '仲間と一緒に、子ども向けの工作教室を開きました。', '全員で一つの作品を仕上げました。'],
+    questions: ['その中で、ご自身が担当したのはどの部分ですか。', '皆さんで仕事を分けるとき、何を基準にしましたか。'],
+    pattern: /仲間と|メンバー|チーム|全員|共同|みんなで|協力して|分担して|一緒に作/iu
+  },
+  {
+    id: 'own-role',
+    examples: ['私は入場者の受付と座席の案内を担当しました。', '会議で決まったことを整理して、全員に伝えるのが私の役割でした。', '日程を調整する係を任されました。'],
+    questions: ['担当する中で、ご自身なりに工夫した点はありますか。', 'その役割で一番気をつけたことは何ですか。'],
+    pattern: /担当|任され|役割|受け持|自分の仕事|係でした|係を|担い|任務/iu
+  },
+  {
+    id: 'leadership',
+    examples: ['私がリーダーを務め、班ごとに目標と作業の順番を決めました。', '部長として、一人ひとりの希望を聞きながら練習内容を組み立てました。', '班のまとめ役を務めました。'],
+    questions: ['まとめ役として、どんな判断に一番迷いましたか。', 'メンバーの様子を知るために、どんなことをしましたか。'],
+    pattern: /代表|リーダー|部長|まとめ役|率い|指揮|取りまとめ|班長|主将|会長/iu
+  },
+  {
+    id: 'handover',
+    examples: ['交代のときに困らないよう、残った作業をノートに書いて引き継ぎました。', '作業がどこまで進んだかを表にして、毎朝みんなで共有しました。', '毎週の打ち合わせで進捗を確認しました。'],
+    questions: ['共有する内容はどうやって決めましたか。', '伝わったかどうかを確かめる工夫はありましたか。'],
+    pattern: /引き継|共有|報告|連絡|情報交換|進み具合|進捗|進行状況/iu
+  },
+  {
+    id: 'disagreement',
+    examples: ['予算をどう使うかで意見が分かれ、なかなか結論が出ませんでした。', '私の提案に反対する声もあり、別の案も含めて話し合いました。', 'チームの中で考え方が食い違いました。'],
+    questions: ['意見が違う方は、何を大切にしていましたか。', '意見の違いに気づいて、最初にどう動きましたか。'],
+    pattern: /対立|意見が分か|意見の違|反対|食い違|合意|折り合い|衝突|ぶつか|折り合|賛成と反対/iu
+  },
+  {
+    id: 'feedback',
+    examples: ['先輩から、説明する順番を変えると伝わりやすいと指摘されました。', '先生の助言を受けて、発表資料の構成を一から考え直しました。'],
+    questions: ['そのときの助言を、どう受け止めましたか。', '次の機会に、その助言をどう生かしましたか。'],
+    pattern: /指摘|助言|アドバイス|注意され|教わ|意見をもら|添削/iu
+  },
+  {
+    id: 'difficulty',
+    examples: ['一番苦労したのは、初めて参加する人に手順を理解してもらうことでした。', '必要な資料が見つからず、準備がなかなか進みませんでした。', '慣れるまでが大変でした。'],
+    questions: ['最初に試したことを教えていただけますか。', '何が一番の原因だと考えましたか。'],
+    pattern: /苦労|困難|課題|困り|つまず|難しかった|悩み|壁に|進みません|見つからず|大変でした|困った|難しいと感じ/iu
+  },
+  {
+    id: 'mistake',
+    examples: ['注文の数を間違えてしまい、必要な商品が足りなくなりました。', '準備に時間がかかり、約束の時刻までに提出できませんでした。', '時間の見積もりが甘くて、納期に間に合いませんでした。'],
+    questions: ['そのとき、どのように対応しましたか。', '同じことを防ぐために、今は何に気をつけていますか。'],
+    pattern: /失敗|間違え|ミス|忘れ|遅れて|落ちた|できませんでした|不合格|間に合わ|間に合いません|失敗し/iu
+  },
+  {
+    id: 'priorities',
+    examples: ['締め切りまで時間がなかったので、先に必要な作業だけに絞りました。', '人手が足りず、各作業の優先順位を決め直しました。'],
+    questions: ['優先順位を決めるとき、何を一番重視しましたか。', '後回しにしてもよいと判断した作業はありますか。'],
+    pattern: /優先|時間が限|人手|締め切り|期限|納期|削り|日程を見直/iu
+  },
+  {
+    id: 'decision',
+    examples: ['いくつかの案を比べて、今ある道具で試せる方法を選びました。', '今回は、作り直すよりも今の仕組みを直すほうがよいと判断しました。', '費用を基準にして、この方法に決めました。'],
+    questions: ['ほかにはどんな方法が考えられましたか。', 'その判断で、最後まで気になっていた点はありますか。'],
+    pattern: /選び|選ん|採用し|決めた|決めました|判断し|方針|方法を変え|比べて|基準にして/iu
+  },
+  {
+    id: 'initiative',
+    examples: ['困っている人が多いと感じ、新しい相談会を開こうと私から提案しました。', '自分から周りに声をかけて、初めての勉強会を立ち上げました。'],
+    questions: ['ご自身から動こうと思ったきっかけは何ですか。', '周りの方はどんな反応でしたか。'],
+    pattern: /提案|自分から|呼びかけ|自ら|立ち上げ|声をかけ|働きかけ/iu
+  },
+  {
+    id: 'improvement',
+    examples: ['毎回同じ項目を入力する手間を減らすため、記入用のひな形を作りました。', '道具を使う順番に並べ替えて、準備の仕方を見直しました。', '分担を変えて、全体の流れを改善しました。'],
+    questions: ['その工夫で、どんな変化がありましたか。', '今のやり方に、まだ改善できそうな点はありますか。'],
+    pattern: /改善|工夫|見直|作り直|変更|やり方を変|簡単に|手間を減ら|変更し|調整し|変えました/iu
+  },
+  {
+    id: 'measured-result',
+    examples: ['以前は一時間かかっていた準備を、半分の時間で終えられるようになりました。', '申し込みの手順を変えたところ、途中でやめる人が三割減りました。', 'その結果、作業にかかる時間を短縮できました。'],
+    questions: ['その変化はどのように確かめましたか。', '何がその変化に一番影響したと考えていますか。'],
+    pattern: /減り|増え|短縮|倍に|上が|下が|[0-9一二三四五六七八九十]割|パーセント|[%％]|半分の時間|半減|減ら|削減|増や|伸び|縮ま/iu
+  },
+  {
+    id: 'completed-result',
+    examples: ['目標にしていた人数が集まり、無事にイベントを開くことができました。', '最後まで資料を仕上げることができ、参加した方にも喜んでいただけました。', '予定どおりに目標を達成しました。'],
+    questions: ['その結果に一番つながった行動は何だと思いますか。', 'もう一度取り組むなら、どこを変えたいですか。'],
+    pattern: /完成|達成|好評|喜ん|無事|成功|評価を|間に合い|やり遂げ|仕上げ|完了|達成でき/iu
+  },
+  {
+    id: 'pending',
+    examples: ['準備を始めたばかりで、まだ効果は分かりません。', '今は利用者の感想を集めている段階で、結論は出ていません。', 'まだ結果が出ていません。'],
+    questions: ['今の段階で、どこまで確認できていますか。', '次に確かめたい点を一つ教えてください。'],
+    pattern: /途中|結果待ち|まだ|これから|進めて|段階|集めて|待って|結果が出|成果が出/iu
+  },
+  {
+    id: 'reflection',
+    examples: ['この経験から、最初に目的を確かめる大切さを学びました。', '振り返ると、早めに周囲に相談する必要があったと感じます。', '協力することの大切さを実感しました。'],
+    questions: ['そう感じるきっかけになった場面を教えてください。', 'その学びを、これからどんな場面で生かしたいですか。'],
+    pattern: /学んだ|学びました|大切だと|気づ|実感|振り返|教訓|大事だと|痛感/iu
+  },
+  {
+    id: 'listening',
+    examples: ['利用者に実際の操作を見せてもらい、困っているところを聞き取りました。', '来場した方に短いアンケートをお願いし、改善してほしい点を聞きました。'],
+    questions: ['聞き方で工夫した点はありますか。', '話を聞く前と後で、見方は変わりましたか。'],
+    pattern: /聞き取|聞きました|伺い|アンケート|ヒアリング|インタビュー|声を集め/iu
+  },
+  {
+    id: 'service',
+    examples: ['売り場では、お客様が何に使うのかを伺ってから商品を紹介しました。', '受付で問い合わせを受けたときは、相手に合わせて説明の仕方を変えました。', '飲食店のアルバイトで接客を担当していました。'],
+    questions: ['相手の様子から、どんなことを読み取りましたか。', '特に対応に迷った場面はありましたか。'],
+    pattern: /接客|店頭|お客様|受付|問い合わせ|応対|ご案内|窓口|お客さん|お客様への対応/iu
+  },
+  {
+    id: 'plain-language',
+    examples: ['初めて聞く人にも分かるように、専門用語を身近な言葉に言い換えました。', '言葉だけでは伝わりにくかったので、簡単な絵を描いて説明しました。'],
+    questions: ['実際にどんな言葉で説明したのか、例を挙げてください。', '相手の理解をどのように確かめましたか。'],
+    pattern: /説明|伝わ|伝え方|分かりやす|言い換|専門用語|図を/iu
+  },
+  {
+    id: 'prototype',
+    examples: ['申し込み画面の試作品を作り、初めて使う人に操作してもらいました。', 'どこを押せばよいか分かるように、画面の配置を変えて試しました。'],
+    questions: ['初めて使う方が迷いそうなのは、どの部分ですか。', '使いやすさを判断するうえで、何を見ますか。'],
+    pattern: /試作|試しに|試してもら|画面|使いやす|利用者に|操作|デザイン/iu
+  },
+  {
+    id: 'development',
+    examples: ['授業で備品の在庫を確認できるアプリを開発しました。', '表の集計を自動化する小さなプログラムを自分で書きました。', '少人数で管理システムを開発しました。'],
+    questions: ['作るうえで、特に工夫した部分を教えてください。', '意図したとおりに動くか、どう確認しましたか。'],
+    pattern: /開発|実装|アプリ|プログラム|コード|ツール|自動化|システム|ソフトウェア|プログラミング/iu
+  },
+  {
+    id: 'quality',
+    examples: ['特定の条件でエラーが出るので、入力を一つずつ変えて原因を調べました。', '修正した部分が正しく動くか、いくつかの例を用意してテストしました。'],
+    questions: ['確認する順番は、どうやって決めましたか。', '同じ問題を早く見つけるには、どんな工夫ができますか。'],
+    pattern: /不具合|エラー|動か|動作|テスト|不調|原因を|修正/iu
+  },
+  {
+    id: 'ai-assisted',
+    examples: ['文章を整理するときに生成AIを使い、最後に自分で内容を見直しています。', '開発中に分からない点をAIに質問して、自分でも動作を確かめました。'],
+    questions: ['ご自身で判断したのは、主にどの部分ですか。', '回答が正しいかどうか、何を基準に確かめますか。'],
+    pattern: /生成AI|AIを|AIの|人工知能|自動生成|生成された|AIに/iu
+  },
+  {
+    id: 'language',
+    examples: ['海外から来た方に、英語で会場までの道順を説明しました。', '外国語の資料を読み、要点を日本語にまとめて仲間に伝えました。'],
+    questions: ['言葉の違いで、特に気をつけたことは何ですか。', '意味が正しく伝わったか、どう確かめましたか。'],
+    pattern: /通訳|翻訳|外国語|語学|英語|日本語で|多言語|言葉の壁/iu
+  },
+  {
+    id: 'diversity',
+    examples: ['育った環境の違う仲間と活動し、時間の使い方にも違いがあると感じました。', '文化や考え方の違いを知るために、まず相手の話をよく聞くようにしています。'],
+    questions: ['相手の考えを知って、ご自身の行動が変わったことはありますか。', '大切にしていることが違うとき、どう折り合いをつけますか。'],
+    pattern: /文化|価値観|考え方|異なる背景|多様|海外の仲間|国籍|育った環境|違いがある/iu
+  },
+  {
+    id: 'study-abroad',
+    examples: ['日本のものづくりを現場で学びたくて、日本への留学を決めました。', '日本に来たのは、現地で生活しながら建築を学びたかったからです。', '日本に来た理由は、現地の大学で研究を続けたかったからです。'],
+    questions: ['留学に向けて、どんな準備をしましたか。', '現地で学ぶからこそ得られるものは何だと思いますか。'],
+    pattern: /来日|留学|日本に来|日本で学|海外で学|外国で暮ら|留学生/iu
+  },
+  {
+    id: 'work-japan',
+    examples: ['日本での生活を通じて、身近な地域の役に立つ仕事をここで続けたいと感じました。', '卒業後は日本の企業で働き、国内外の取引先を支える仕事がしたいです。'],
+    questions: ['日本で働くうえで、今どんな準備をしていますか。', 'そう考えるようになった出来事を一つ教えてください。'],
+    pattern: /日本で働|日本で就職|日本の企業|日本を選|日本で仕事|日本での生活/iu
+  },
+  {
+    id: 'job-axis',
+    examples: ['会社を選ぶときは、若いうちからお客様と直接話せる環境を重視しています。', '就職活動の軸は、学んだ技術で日常の不便を減らせることです。'],
+    questions: ['その点を重視するようになったきっかけは何ですか。', 'その条件が満たされるか、どこを見て判断しますか。'],
+    pattern: /軸|応募先|就職活動|企業選び|重視|働く環境|会社を選|職場を選/iu
+  },
+  {
+    id: 'industry',
+    examples: ['物流の仕組みを学んだことがきっかけで、運輸業界に興味を持ちました。', '技術を通じていろいろな仕事を支えられるため、情報通信業界を志望しています。'],
+    questions: ['この業界で、特に注目している変化はありますか。', 'その中でも、どんな仕事に一番関心がありますか。'],
+    pattern: /業界|分野に|業種|業界を選|関心を持|興味を持/iu
+  },
+  {
+    id: 'company',
+    examples: ['御社が製品を届けた後もお客様の声を聞き続けている点にひかれました。', '説明会で社員の方から開発の進め方を聞き、御社を志望しました。', '御社のサービスを実際に使ったことが志望のきっかけです。'],
+    questions: ['当社について調べる中で、特に印象に残ったことは何ですか。', 'その点とご自身の経験には、どんな接点がありますか。'],
+    pattern: /御社|貴社|志望した|志望する|他社|企業説明会|社員の方|事業内容|志望理由|会社説明会/iu
+  },
+  {
+    id: 'role-interest',
+    examples: ['相手の悩みを聞き、解決方法を一緒に考える営業職を希望しています。', '製品の使い心地を自分で確かめられるので、品質管理の仕事を選びました。', '営業職を志望しています。'],
+    questions: ['この職種で、ご自身のどんな強みが生きると思いますか。', 'この仕事で難しそうだと感じるのはどんな点ですか。'],
+    pattern: /職種|営業職|技術職|志望職種|担当したい|向いている|仕事を選|希望職種|技術系/iu
+  },
+  {
+    id: 'first-job',
+    examples: ['入社後はまず現場の仕事を覚え、お客様の問い合わせに対応したいです。', '最初は先輩と一緒に、小さな機能の改善に携わりたいと考えています。', '入社したら店舗の運営に挑戦したいです。'],
+    questions: ['その仕事に取り組むために、今から何を学びたいですか。', '最初の半年で、どこまでできるようになりたいですか。'],
+    pattern: /入社後|入社したら|新入社員|まずは|携わりたい|挑戦したい|入社して|最初の一年/iu
+  },
+  {
+    id: 'career',
+    examples: ['将来は新しいサービスの企画から運営までを任される人になりたいです。', '経験を積んだ後は、若い仲間の成長を支えられる立場を目指しています。', 'いずれはチームを率いる立場になりたいです。'],
+    questions: ['その目標に近づくために、次にどんな経験が必要ですか。', 'そのような将来像を描くようになった理由は何ですか。'],
+    pattern: /将来|数年後|年後|目指|キャリア|いずれ|長期的|夢は|になりたい/iu
+  },
+  {
+    id: 'offer-choice',
+    examples: ['複数の会社から内定をいただいたら、配属後にどんな仕事ができるかを比べます。', '最後の決め手は、一緒に働く人と率直に意見を交わせるかどうかです。'],
+    questions: ['その違いを知るために、どんなことを確認したいですか。', 'ほかの条件と迷ったときは、何を優先しますか。'],
+    pattern: /内定|複数の会社|迷ったら|最後に比べ|決め手|最終的に選/iu
+  },
+  {
+    id: 'no-experience',
+    examples: ['その仕事はまだ経験したことがありません。', 'これまでそのような機会はありませんでした。'],
+    questions: ['身近なことに置き換えると、似た場面はありますか。', 'もしその機会があれば、まず何から試したいですか。'],
+    pattern: /経験.{0,8}(?:ない|ありません)|機会.{0,3}(?:な|ありませ)|したこと[がは](?:な|ありませ)/iu
+  },
+  {
+    id: 'unsure',
+    examples: ['すみません、今は具体的な例が思いつきません。', '少し緊張していて、うまく言葉にできません。', '今はちょっと思い出せません。'],
+    questions: ['少し考えてから、思い浮かぶことを一つお話しいただけますか。', '身近な場面に置き換えると、何か思い当たることはありますか。'],
+    pattern: /思いつきません|分かりません|わかりません|答えにく|緊張|考えさせ|難しい質問|すみません|自信がありません|思い出せ|思い浮かば|出てこな|思いつか|考え中|浮かびません|答えられません/iu
+  }
+];
+
+const greetingLines = ['ありがとうございます。', 'なるほど。', 'そうなのですね。', 'よく分かりました。'];
+
+
+// Only static model assets are cached. Sentence vectors are computed in this tab.
+const fastInterview=(()=>{
+ let matcher=null,opening=null;
+ function prepare(){
+  if(!opening)opening=import('./dialogue/match.js').then(m=>m.createMatcher(dialogueBank)).then(fn=>{matcher=fn;return true}).catch(()=>{opening=null;return false});
+  return opening
+ }
+ function follow(context,turns){
+  const pick=matcher?.(turns);
+  if(pick)return {question:pick.question,evidence:pick.evidence,engine:'语义匹配'};
+  return {...quickCoach.follow(context,turns),engine:'规则练习'}
+ }
+ function voices(){
+  return window.speechSynthesis?.getVoices().filter(v=>v.localService&&/^ja(?:-|$)/i.test(v.lang))||[]
+ }
+ return {prepare,follow,voices,get ready(){return !!matcher}}
+})();
+
+
+// Streaming Japanese recognition. Only the Vosk model is cached, never microphone data.
+const liveSpeech=(()=>{
+ const base=new URL('./stream/',document.baseURI);
+ const asset=name=>new URL(name,base).href;
+ const abortError=()=>new DOMException('已取消','AbortError');
+ const supported=()=>!!(window.isSecureContext&&window.WebAssembly&&window.Worker&&window.AudioContext&&
+   window.AudioWorkletNode&&navigator.mediaDevices?.getUserMedia&&window.indexedDB);
+ const status=async()=>supported()?'available':'unavailable';
+ let library=null,model=null,loading=null,owner=null;
+ function loadLibrary(){
+  if(library)return library;
+  library=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src=asset('vosk.js');
+   script.onload=()=>resolve(window.Vosk);
+   script.onerror=()=>{library=null;script.remove();reject(new Error('无法加载日语识别程序，请刷新后重试。'))};
+   document.head.appendChild(script)
+  });
+  return library
+ }
+ function load(){
+  const item={users:0};
+  item.promise=new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>fail(new Error('日语识别模型加载超时，请检查网络后重试。')),150000);
+   function fail(error){
+    if(loading!==item)return;
+    clearTimeout(timeout);loading=null;
+    item.instance?.worker?.terminate();
+    reject(error)
+   }
+   item.abort=()=>fail(abortError());
+   const failed=()=>fail(new Error('未能加载日语识别模型，请检查网络和浏览器存储空间。'));
+   loadLibrary().then(lib=>{
+    if(loading!==item)return;
+    const instance=item.instance=new lib.Model(asset('ja-0.22.tar.gz'),-2);
+    instance.worker.addEventListener('error',()=>{
+     if(model===instance){model=null;owner?.fail('识别程序中断，请重新开始。')}
+     else failed()
+    });
+    instance.on('error',failed);
+    instance.on('load',({result})=>{
+     if(loading!==item)return;
+     if(!result)return failed();
+     clearTimeout(timeout);loading=null;model=instance;resolve()
+    })
+   }).catch(failed)
+  });
+  return item
+ }
+ async function prepare(signal,onStatus){
+  if(signal?.aborted)throw abortError();
+  if(!supported())throw new Error('当前环境不支持本地语音识别，请使用新版 Chrome 和 HTTPS 页面。');
+  if(model?.ready)return;
+  onStatus?.('正在准备日语实时识别，首次需加载约 55 MB。');
+  const item=loading??=load();
+  item.users++;
+  let cancel;
+  try{
+   await Promise.race([item.promise,new Promise((_,reject)=>{
+    cancel=()=>reject(abortError());
+    signal?.addEventListener('abort',cancel,{once:true})
+   })])
+  }finally{
+   signal?.removeEventListener('abort',cancel);
+   if(--item.users===0&&loading===item)item.abort()
+  }
+ }
+ function create({onStart,onText,onEnd,onError,pauseMs=1650}={}){
+  const ctl=new AbortController();
+  const pause=Math.max(300,Math.min(10000,Number(pauseMs)||1650));
+  let state='idle',ctx,stream,source,tap,rec,deadline,flushTimer,noText;
+  let voice=0,silence=0,sent=0,received=0,transcript='',last='';
+  const levels=[];
+  const stopTracks=s=>s?.getTracks().forEach(track=>{track.onended=null;track.stop()});
+  const isActive=()=>owner===api&&state==='opening';
+  function release(){
+   clearTimeout(deadline);clearTimeout(noText);
+   stopTracks(stream);stream=null;
+   if(tap){tap.port.onmessage=null;tap.port.close();tap.disconnect();tap=null}
+   source?.disconnect();source=null;
+   ctx?.close().catch(()=>{});ctx=null
+  }
+  function cancel(){
+   if(state==='done')return;
+   state='done';ctl.abort();clearTimeout(flushTimer);release();
+   if(owner===api)owner=null;
+   if(rec){rec.remove();rec=null}
+  }
+  function fail(msg){
+   if(state==='done')return;
+   cancel();onError?.(msg)
+  }
+  function end(){
+   if(state==='done')return;
+   cancel();onEnd?.(transcript)
+  }
+  function stop(){
+   if(state==='opening')return end();
+   if(state!=='recording')return;
+   state='flushing';release();
+   flushTimer=setTimeout(()=>fail('语音识别超时，请重试。'),12000);
+   sent++;rec.retrieveFinalResult()
+  }
+  const clean=s=>String(s||'').replace(/\s+/g,'');
+  function result({event,result}){
+   if(state!=='recording'&&state!=='flushing')return;
+   received++;
+   const final=event==='result';
+   if(final)transcript+=clean(result.text);
+   const text=transcript+(final?'':clean(result.partial));
+   if(text)clearTimeout(noText);
+   if(text!==last||final){last=text;onText?.(text,final)}
+   // One reply per PCM block, plus one for retrieveFinalResult(). Drain in order.
+   if(state==='flushing'&&received===sent)end()
+  }
+  function frame({data}){
+   if(state!=='recording')return;
+   if(document.hidden)return cancel();
+   let sum=0;
+   for(const sample of data)sum+=sample*sample;
+   const rms=Math.sqrt(sum/data.length),duration=data.length/16;
+   // Track the noise floor independently from speech peaks over the previous 2 s.
+   levels.push(rms);
+   if(levels.length>50)levels.shift();
+   const floor=levels.length<16 ? .002 : [...levels].sort((a,b)=>a-b)[Math.floor(levels.length*.1)];
+   if(rms>Math.max(.004,Math.min(.022,floor*2.5))){
+    voice+=duration;silence=0
+   }else{
+    silence+=duration;
+    if(voice<120&&silence>200)voice=0
+   }
+   sent++;rec.acceptWaveformFloat(data,16000);
+   // Time the pause from the PCM, independently of partial/final recognizer latency.
+   if(voice>=120&&silence>=pause)stop()
+  }
+  async function start(){
+   if(state!=='idle')return;
+   if(!supported()||document.hidden)return fail('请在前台使用支持语音的浏览器。');
+   if(owner)return fail('另一段录音正在进行。');
+   state='opening';owner=api;
+   try{
+    ctx=new AudioContext({sampleRate:16000});
+    await Promise.all([ctx.resume(),ctx.audioWorklet.addModule(asset('tap.js')),prepare(ctl.signal)]);
+    if(!isActive())return;
+    if(document.hidden)return cancel();
+    deadline=setTimeout(()=>fail('麦克风启动超时，请检查网站的录音权限。'),25000);
+    const incoming=navigator.mediaDevices.getUserMedia({
+     video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}
+    }).then(input=>{
+     if(!isActive()||document.hidden){stopTracks(input);return null}
+     return input
+    });
+    const input=await Promise.race([incoming,new Promise(resolve=>{
+     ctl.signal.addEventListener('abort',()=>resolve(null),{once:true})
+    })]);
+    clearTimeout(deadline);
+    if(!input||!isActive()||document.hidden){stopTracks(input);cancel();return}
+    stream=input;
+    if(!input.getAudioTracks().some(t=>t.readyState==='live'))return fail('麦克风未就绪，请重试。');
+    input.getAudioTracks().forEach(t=>t.onended=()=>fail('麦克风已断开，请检查设备。'));
+    rec=new model.KaldiRecognizer(16000);
+    rec.on('result',result);rec.on('partialresult',result);
+    rec.on('error',()=>fail('语音识别失败，请重试。'));
+    source=ctx.createMediaStreamSource(input);
+    tap=new AudioWorkletNode(ctx,'speech-tap',{channelCount:1,channelCountMode:'explicit'});
+    tap.port.onmessage=frame;
+    tap.onprocessorerror=()=>fail('录音处理失败，请重新开始。');
+    source.connect(tap);tap.connect(ctx.destination);
+    state='recording';deadline=setTimeout(stop,180000);
+    noText=setTimeout(()=>fail('没有听到清晰的日语，已关闭麦克风。请在安静的环境下重试。'),15000);
+    onStart?.()
+   }catch(e){
+    if(state==='done')return;
+    fail(({NotAllowedError:'未取得麦克风权限，请在网站设置中允许录音。',NotFoundError:'找不到麦克风，请检查设备。',NotReadableError:'麦克风无法使用，请检查是否被占用。'})[e.name]||e.message||'无法开始语音识别。')
+   }
+  }
+  const api={start,stop,cancel,fail};
+  return {start,stop,cancel}
+ }
+ function close(){
+  owner?.cancel();loading?.abort();
+  model?.worker.terminate();model=null
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)owner?.cancel()});
+ window.addEventListener('pagehide',close);
+ return {status,prepare,create,close}
+})();
+
+
 // Audio, transcript and model output live only for this page session. No storage writes.
 const coachUI=(()=>{
  let s=null,health=null,probing=false,run=0,abort=null,mic=null,ticker=null;
@@ -3049,6 +3545,185 @@ const coachUI=(()=>{
  const make=(company='',n=1,cap=3,read=true,auto=false)=>({
   company,n,cap,read,auto,turns:[],next:'',evidence:'',draft:'',error:'',status:'',report:null,seconds:0,started:0,source:'',retry:''
  });
+
+ let voiceMode=true,rapid=true,localeState='',modelReady='',talkVoice='',gap=1650,liveTimer,voiceTimeout,reviewController=null;
+ let currentLine='',retries=0;
+ let voiceWarm=null,packProgress='';
+ const statusName=()=>localeState==='available'?'实时识别就绪':localeState==='unavailable'?'分段识别':'准备中…';
+ function switcher(){
+  return `<div class="talkModes" role="group" aria-label="回答方式">${['连续对话','逐题作答'].map((title,i)=>button('mode:'+i,ic(i?'es':'mic',16)+title,'plain '+(voiceMode===!i?'current':''))).join('')}</div>`
+ }
+ function showLiveOptions(dis){
+  const voices=fastInterview.voices();
+  return `<section class="callOptions">
+   <div class="between"><b>日语声音</b><small id="callModeStatus">${localeState?statusName():'正在检测…'}</small></div>
+   <select id="callVoice" aria-label="面试官的日语声音" ${dis}>${opts(voices.length?voices.map(v=>[v.name,v.name.replace(/Microsoft | - Japanese.*| - 日本語.*| Online.*/g,'')]):[['','设备默认日语语音']],talkVoice)}</select>
+   <label class="field"><span>说完后等待</span><select id="talkDelay" ${dis}>${opts([[1050,'1 秒 · 快速'],[1650,'1.6 秒 · 自然'],[2850,'2.8 秒 · 慢练']],gap)}</select></label>
+   <div class="voicePack" id="packOptions"></div></section>`
+ }
+ const help=()=> (localeState==='unavailable'?'分段模式在停顿后转写，请稍候。':'听到问题后可说「もう一度お願いします」重听。')+' 需要逐句校对时可切换到「逐题作答」。';
+ function paintPack(){
+  const line=$('#callModeStatus'),where=$('#packOptions');
+  if(!line||!where)return;
+  line.textContent=statusName();
+  const hint=$('.talkHelp');if(hint)hint.textContent=help();
+  where.textContent='';
+  if(localeState==='unavailable')where.innerHTML=button('pack','重试实时识别','text')+'<small>暂用分段转写，等待时间较长。</small>';
+  else if(localeState!=='available')where.innerHTML='<small>'+esc(packProgress||'首次准备语音和追问资源约 90 MB，不会开启麦克风。')+'</small>';
+  if(s?.status)where.querySelectorAll('button').forEach(b=>b.disabled=true)
+ }
+ function prepareSpeech(){
+  if(voiceWarm)return voiceWarm;
+  localeState='checking';paintPack();
+  voiceWarm=(async()=>{
+   try{
+    const available=await liveSpeech.status();
+    if(available!=='available')throw Error();
+    await liveSpeech.prepare(null,msg=>{packProgress=msg;if(active())paintPack()});
+    localeState='available';
+   }catch{localeState='unavailable'}
+   if(active())paintPack();
+   return localeState==='available'
+  })();
+  return voiceWarm
+ }
+ function checkVoice(){
+  if(voiceMode)prepareSpeech();
+  paintPack();
+  if(!modelReady){
+   modelReady='loading';
+   fastInterview.prepare().then(ok=>{modelReady=ok?'yes':'no';if(active()&&s)paintHealth()})
+  }
+ }
+ function installPack(){
+  if(s.status)return;
+  modelReady='';voiceWarm=null;packProgress='';checkVoice()
+ }
+ function voicePanel(){
+  const busy=!!s.status,waiting=s.status==='request',speaking=s.status==='talk',listening=['listen','record'].includes(s.status);
+  const status=speaking?'面试官正在提问':waiting?'正在打开麦克风':listening?'请用日语回答':s.status==='loading'?'正在准备实时识别':s.status==='asr'?'正在转写日语':s.status==='follow'?'正在准备追问':s.draft?'回答已暂停':s.turns.length?'继续本轮面试':'日语连续对话';
+  const label=s.status==='loading'?'语音资源载入后会自动开始回答。':speaking?'读完问题后自动开麦':listening?(s.status==='record'?'说完后停顿，自动转写并提交':'停顿后自动提交，可随时暂停校对'):busy?'':s.draft?'请校对后继续，也可以重新回答。':'面试官用日语提问，读完自动开麦。说完停顿即可听到下一题。';
+  return `<div class="talkConsole ${speaking?'speakingNow':listening?'answeringNow':''}">
+   <div class="talkStrip"><div class="equalizer">${[9,15,23,35,24,17,30,22,11].map((n,i)=>`<i style="height:${n}px;animation-delay:-${i*93}ms"></i>`).join('')}</div>
+    <div><b aria-live="polite">${status}</b><small id="aiProgress">${label}</small></div>
+    ${busy?`<strong id="aiElapsed">00:00</strong>`:''}</div>
+   ${busy?`<div class="callActions">${button('pause',ic('stop',15)+('暂停对话'),'sub')}
+     ${speaking?button('skipRead','直接作答','primary'):listening?button('turnEnd','回答完毕 '+ic('arrow',16),'primary'):''}</div>`:
+    `<div class="callActions">${button('dialogue',ic('mic',20)+'<span>'+(s.draft?'提交并继续':s.turns.length?'继续语音对话':'开始语音对话')+'</span>','primary talkGo')}
+    ${s.draft?button('again','重新回答','text'):''}${s.turns.length||s.draft?button('finish','结束并复盘','text'):''}</div>`}
+   </div>
+   ${s.status==='listen'?`<div class="callCaption"><div class="between"><b>实时字幕</b><small>仅在浏览器内识别</small></div><p id="liveCaption" lang="ja">正在听…</p></div>`:''}
+   ${!busy&&s.draft?`<label class="field aiInput"><span class="between">校对上一段回答<small id="aiCharacters">${Array.from(s.draft).length} / 1000</small></span><textarea id="aiText" rows="4" lang="ja" autocomplete="off" spellcheck="false">${esc(s.draft)}</textarea></label>`:''}
+   <div id="aiNotice" role="alert" ${s.error?'':'hidden'}>${esc(s.error)}</div>
+   ${!busy?`<small class="talkHelp">${help()}</small>`:''}`
+ }
+ function pauseLive(msg='对话已暂停，麦克风已关闭。'){
+  leave();s.error=msg;render()
+ }
+ function beginTalk(){
+  if(s.status||s.report)return;
+  if(Array.from(s.draft).length>1000)return notice('请把这段回答缩短到 1000 字以内。');
+  if(!fastInterview.voices().length)return notice('没有检测到本机日语声音。请安装系统日语语音或切换「逐题作答」。');
+  hush();stopSpeak();s.live=true;retries=0;
+  if(s.draft.trim())return submit(false);
+  readTurn()
+ }
+ function interviewer(){const voices=fastInterview.voices();return voices.find(v=>v.name===talkVoice)||voices[0]||localReader()}
+ function readTurn(){
+  if(!active()||!s?.live||document.hidden)return;
+  hush();const id=++run;
+  changeStatus('talk');
+  const voice=interviewer();
+  if(!voice)return pauseLive('没有找到本机日语声音，可切换到逐题作答。');
+  try{
+   const u=reader=new SpeechSynthesisUtterance(question());
+   u.lang=voice.lang;u.voice=voice;u.rate=1;
+   let ended=false;
+   u.onend=()=>{
+    if(!live(id)||ended||!s.live)return;
+    ended=true;clearTimeout(voiceTimeout);reader=null;
+    liveTimer=setTimeout(()=>{if(live(id)&&s.live&&!document.hidden)listenTurn()},170)
+   };
+   u.onerror=()=>{if(live(id)&&!ended)pauseLive('朗读未完成，请点继续或切换日语声音。')};
+   voiceTimeout=setTimeout(()=>{if(live(id)&&!ended)pauseLive('日语朗读超时，可以重新开始。')},Math.max(18000,question().length*530));
+   speechSynthesis.speak(u)
+  }catch{pauseLive('朗读未能开始，请选择另一种日语声音。')}
+ }
+ function listenTurn(){
+  if(!s?.live||!active()||document.hidden)return;
+  if(box.open)return pauseLive();
+  ++run;hush();clearTimeout(liveTimer);clearTimeout(voiceTimeout);
+  currentLine='';
+  if(localeState==='checking'){
+   const id=run;changeStatus('loading');
+   prepareSpeech().then(()=>{if(live(id)&&s.live)listenTurn()});
+   return
+  }
+  if(localeState!=='available'){s.status='';return capture()}
+  const id=run;
+  changeStatus('request');
+  try{
+   const input=mic=liveSpeech.create({pauseMs:gap,
+    onStart(){if(live(id))changeStatus('listen')},
+    onText(text,final){
+     if(!live(id))return;
+     currentLine=text;
+     const el=$('#liveCaption');if(el){el.textContent=text;el.scrollTop=el.scrollHeight}
+    },
+    onEnd(text){
+     if(!live(id))return;
+     mic=null;
+     const secs=Math.max(1,Math.round((Date.now()-s.started)/1000));
+     handleTurn(text||currentLine,secs)
+    },
+    onError(msg){
+     if(!live(id))return;
+     if(/模型|语言包|识别服务|语音包/.test(msg))localeState='unavailable';
+     pauseLive(msg)
+    }
+   });
+   Promise.resolve(input.start()).catch(e=>{if(live(id))pauseLive(e.message||'未能启用日语识别。')})
+  }catch(e){pauseLive('未能开始识别。请确认网站有麦克风权限后重试。')}
+ }
+ function handleTurn(value,secs){
+  const text=value?.trim()||'';
+  currentLine='';
+  if(!s.live||document.hidden)return pauseLive();
+  if(!text)return pauseLive('没有听到回答，已关麦。准备好后可以继续。');
+  const cmd=text.replace(/[\p{P}\s]/gu,'');
+  if(/^(?:すみません|もう一度|もう一回|お手数ですが)*(?:もう一度|もう一回|もういちど|質問をもう一度|もう一度質問を)(?:お願いいたします|お願いします|おねがいします|聞かせてください|言ってください)?$/u.test(cmd)&&retries++<2){
+   return readTurn()
+  }
+  s.status='';s.seconds=secs;s.draft=text;s.source='日语对话';
+  if(Array.from(text).length>1000)return pauseLive('回答超过 1000 字，请校对后提交。');
+  submit(false)
+ }
+ function completeReview(turns){
+  const context=scope(),r={...quickCoach.review(context,turns),engine:'规则练习'};
+  const spoken=s.live;
+  s.turns=turns;s.draft='';s.source='';s.seconds=0;s.status='';s.live=false;s.reason='';
+  s.report=r;s.completed=stamp();s.error='';
+  r.pending=!!(mode==='auto'&&browserText.ready);
+  render();
+  if(matchMedia('(max-width: 860px)').matches)$('.aiReview')?.scrollIntoView({block:'start'});else window.scrollTo(0,0);
+  if(spoken&&!document.hidden&&interviewer()){
+   const u=reader=new SpeechSynthesisUtterance('以上で面接を終了いたします。ありがとうございました。');
+   u.voice=interviewer();u.lang=u.voice.lang;u.onend=u.onerror=()=>{if(reader===u)reader=null};
+   try{speechSynthesis.speak(u)}catch{reader=null}
+  }
+  if(!r.pending)return;
+  const ctrl=reviewController=new AbortController();
+  browserText.respond('review',context,turns,ctrl.signal,null,true).then(result=>{
+   if(ctrl.signal.aborted||s?.report!==r)return;
+   Object.assign(r,result,{pending:false});
+   if(active()&&$('#extraReview'))$('#extraReview').innerHTML=extraReview(r)
+  }).catch(()=>{r.pending=false}).finally(()=>{if(reviewController===ctrl)reviewController=null})
+ }
+ function extraReview(r){
+  if(r.pending)return '<small>基础复盘已完成，Qwen3 正在补充个性化点评。稍后导出可包含完整点评。</small>';
+  return r.insight?`<section class="aiInsight"><b>AI 面试官点评 · Qwen3</b><p>${esc(r.insight)}</p><small>仅采纳符合真实经历的建议。</small></section>`:`<small>${esc(r.reason||'按本轮原话整理的内容与日语建议。')}</small>`
+ }
+
  function opening(){
   return s.n?bank[s.n-1]:firmCard(job(s.company))
  }
@@ -3078,12 +3753,13 @@ const coachUI=(()=>{
     ${j?`<small class="aiRole" lang="ja">${ic('case',14)}${esc(j.role||j.name)}</small>`:''}
     <label class="field"><span>开场题</span><select id="aiTopic" ${dis}>${opts(qs,s.n)}</select></label>
     <div class="aiCount"><span>面试长度</span><div role="group" aria-label="面试题数">${[2,3,4,5].map(n=>`<button type="button" data-act="coach:count:${n}" aria-pressed="${s.cap===n}" ${dis}>${n} 题</button>`).join('')}</div></div>
-    <div class="aiPrefs">
+    ${voiceMode?showLiveOptions(s.status?'disabled':''):`<div class="aiPrefs">
     <label><input id="aiRead" type="checkbox" ${s.read?'checked':''}>自动朗读日语追问</label>
     <label><input id="aiAuto" type="checkbox" ${s.auto?'checked':''}>转写完成后自动提交</label>
-    </div>
+    <label class="field"><span>追问方式</span><select id="replyType" ${s.status?'disabled':''}><option value="fast" ${rapid?'selected':''}>即时语义追问</option><option value="deep" ${rapid?'':'selected'}>Qwen3 自由生成 · 较慢</option></select></label>
+    </div>`}
     <div class="aiModel"><div class="between"><b>面试方式</b>${button('models','管理模型','text')}</div><small id="modelInfo"></small></div>
-    <div class="aiPrivacy">${ic('info',16)}<span>点击「开始回答」才会开麦。首次日语识别需加载约 103 MB。录音和回答在浏览器内处理，复盘请在刷新前导出。</span></div>
+    <div class="aiPrivacy">${ic('info',16)}<span>${voiceMode?'开始对话后，提问时关麦，回答时自动开麦。暂停对话或切换标签页可关麦。':'点「开始回答」才会录音。'} 语音和文字均在浏览器内处理。</span></div>
    </section>`
  }
  function aiPlay(kind,label){
@@ -3106,25 +3782,26 @@ const coachUI=(()=>{
   const finished=last?'生成面试复盘':'提交并追问';
   return `<section class="card aiInterview">
     <div class="between aiStep"><div class="row"><span class="aiFace">${ic('spark',21)}</span><h2>AI 面试官</h2></div><div class="row"><div class="aiSteps">${Array.from({length:s.cap},(_,n)=>`<i class="${n<i?'done':n===i?'current':''}"></i>`).join('')}</div><small>第 ${i+1} / ${s.cap} 题</small></div></div>
+    ${switcher()}
     <div class="aiQuestion" aria-live="polite">
      <div class="between"><b>${i?'追问 '+i+'　·　'+esc(s.engine):'开场题'}${!i?'　·　'+esc(opening().title):''}</b>${!s.status?aiPlay('prompt','朗读题目'):''}</div>
      <p lang="ja">${esc(question())}</p>
      ${s.evidence?`<small class="aiQuote">根据你的回答「<span lang="ja">${esc(s.evidence)}</span>」</small>`:''}
     </div>
-    ${micBlock()}
+    ${voiceMode?voicePanel():`    ${micBlock()}
     ${s.reason?`<small class="modelReason">${esc(s.reason)}</small>`:''}
     <div id="aiNotice" role="alert" ${s.error?'':'hidden'}>${esc(s.error)}</div>
     <label class="field aiInput"><span class="between"><b>${s.source?'日语转写 · 可校对':'你的回答'}</b><small id="aiCharacters">${Array.from(s.draft).length} / 1000</small></span>
     <textarea id="aiText" lang="ja" rows="4" spellcheck="false" autocomplete="off" placeholder="结束录音后，日语转写会出现在这里。也可以直接输入日语回答。" ${lockedNow}>${esc(s.draft)}</textarea></label>
     <div class="aiSubmit"><small>${s.auto?'语音转写后直接提交，文字输入需手动提交。':'提交前可以核对人名和专有名词。'}</small>
-     <div class="row">${(!last||i)?button('finish','提前复盘','text'):''}${button('next',finished+ic(last?'spark':'arrow',17),'primary')}</div></div>
+     <div class="row">${(!last||i)?button('finish','提前复盘','text'):''}${button('next',finished+ic(last?'spark':'arrow',17),'primary')}</div></div>`}
    </section>`
  }
  function report(){
   const r=s.report;
   return `<section class="card aiReview">
    <div class="between aiStep"><div class="row"><span class="aiFace">${ic('spark',21)}</span><h2>面试复盘</h2></div><small>${s.turns.length} 题 · ${s.turns.reduce((a,v)=>a+Array.from(v.answer).length,0)} 字</small></div>
-   ${r.insight?`<section class="aiInsight"><b>AI 面试官点评 · Qwen3</b><p>${esc(r.insight)}</p><small>仅采纳符合真实经历的建议。下方按回答原文检查内容与表达。</small></section>`:`<small>${esc(r.reason||'本轮使用规则练习，根据原话整理建议。')}</small>`}
+   <div id="extraReview" aria-live="polite">${extraReview(r)}</div>
    <section class="aiStrong"><b>值得保留</b><p>${esc(r.strength)}</p></section>
    <h3>回答内容</h3><p>${esc(r.content)}</p>
    <h3>日语表达</h3><p>${esc(r.language)}</p>
@@ -3143,7 +3820,7 @@ const coachUI=(()=>{
   const restart=locked()||s.report;
   return `<div class="heading oralTop aiTop"><div><h1>面试练习</h1>${practiceSwitch()}</div>
    <div class="row">${restart?button('reset',ic('refresh',15)+'重新设置'):'<span class="aiLabel">'+ic('mic',16)+'日语语音面试</span>'}</div></div>
-   <div class="aiLayout ${s.report?'hasReport':''}">
+   <div class="aiLayout ${s.report?'hasReport':voiceMode?'isConversation':''}">
     ${s.report?`<div class="stack aiLog"><div class="card aiOverview"><small>${esc(s.completed.slice(0,10))}　·　JST</small><h2>${esc(job(s.company)?.name||'通用面试')}</h2><p>${esc(opening().title)}</p></div>${history()}</div>${report()}`:
     `${setup()}<div class="stack aiRun">${current()}${history()}</div>`}
    </div>`
@@ -3153,16 +3830,18 @@ const coachUI=(()=>{
  let mode='auto',installing=false,speechReady=false;
  function feedback(msg){const el=$('#aiProgress');if(el)el.textContent=msg}
  function modelLabel(){
+  if(voiceMode||rapid)return fastInterview.ready?'即时追问就绪':modelReady==='no'?'规则练习':'准备语义模型…';
   return mode==='quick'?'规则练习':browserText.ready?'Qwen3 · 就绪':health?'规则练习':'检查模型…'
  }
  function paintHealth(){
   const el=$('#aiHealth');if(!el)return;
-  el.className='coachHealth '+(browserText.ready&&mode!=='quick'?'online':'');
+  el.className='coachHealth '+((voiceMode||rapid)?fastInterview.ready?'online':'':browserText.ready&&mode!=='quick'?'online':'');
   el.innerHTML='<i></i><span>'+modelLabel()+'</span>';
   const b=$('[data-act="coach:models"]');
-  if(b){b.disabled=!!s.status||!health;b.textContent=browserText.ready?'管理模型':'启用 AI 追问'}
+  if(b){b.disabled=!!s.status||!health;b.textContent=browserText.ready?'管理模型':'添加 Qwen3'}
   const desc=$('#modelInfo');
-  if(desc)desc.textContent=browserText.ready&&mode==='auto'?'AI 生成日语追问和面试点评，规则检查用词和句式。':'当前按关键词和回答结构追问，复盘提供用词和内容建议。'
+  if(desc&&(voiceMode||rapid))desc.textContent=(modelReady==='no'?'语义资源未能加载，暂用规则追问。': '根据回答语义即时选取日语追问。')+(browserText.ready&&mode==='auto'?'Qwen3 在面试后补充点评。':'复盘按回答原文提供建议。');
+  else if(desc)desc.textContent=browserText.ready&&mode==='auto'?'AI 生成日语追问和面试点评，规则检查用词和句式。':'当前按关键词和回答结构追问，复盘提供用词和内容建议。'
  }
  async function probe(){
   if(probing||health)return;
@@ -3174,12 +3853,12 @@ const coachUI=(()=>{
   const url='https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf';
   dialog('浏览器面试模型',`<div class="modelPanel">
    <h3>日语追问与复盘</h3>
-   ${browserText.ready?`<p>Qwen3 已保存在此浏览器，下次打开自动启用。切换到规则练习可节省内存。</p>
-    <div class="row wraprow">${button('switch',mode==='quick'?'切回 AI 追问':'改用规则练习','sub')}${button('forgetModel','移除模型','text')}</div>`:`<p>首次使用时，下载并选择 <b>Qwen3-0.6B-Q4_K_M.gguf</b>，约 397 MB。模型只需导入一次，文件会在此浏览器中校验并保存。</p>
+   ${browserText.ready?`<p>Qwen3 已保存在此浏览器，下次打开自动启用。连续对话会即时匹配追问，结束后由 Qwen3 补充点评。逐题作答还可选择 Qwen3 自由生成追问。</p>
+    <div class="row wraprow">${button('switch',mode==='quick'?'启用 Qwen3':'暂停使用 Qwen3','sub')}${button('forgetModel','移除模型','text')}</div>`:`<p>首次使用时，下载并选择 <b>Qwen3-0.6B-Q4_K_M.gguf</b>，约 397 MB。模型只需导入一次，文件会在此浏览器中校验并保存。</p>
     <div class="row wraprow">${link('下载模型',url)}${button('load','选择模型文件','primary')}</div>
-    <input hidden type="file" id="aiFile" accept=".gguf"><small>未导入时可使用语音和规则练习。</small>`}
-   <h3>日语语音识别</h3>
-   <p>Whisper 首次需加载约 103 MB，支持预先准备。录音在浏览器内处理，结束回答后可以校对。</p>
+    <input hidden type="file" id="aiFile" accept=".gguf"><small>无需导入即可使用实时语音、语义追问和基础复盘。</small>`}
+   <h3>逐题作答的语音识别</h3>
+   <p>连续对话使用 Vosk 实时字幕。逐题练习使用 Whisper，首次需加载约 103 MB，支持预先准备。录音在浏览器内处理，结束回答后可以校对。</p>
    ${browserVoice.prepare?button('voice',speechReady?'语音已准备好':'准备语音模型','sub'):''}
    <small>模型保存在当前浏览器，清理网站数据后需重新准备。面试内容不会上传，关闭或刷新页面前请导出需要的复盘。</small>
    <div role="status" id="modelStatus"></div>
@@ -3215,12 +3894,23 @@ const coachUI=(()=>{
  }
  async function call(op,data,signal){
   if(op==='transcribe')return browserVoice.transcribe(data,signal,feedback);
+  if(op==='follow'&&(s.live||rapid))return fastInterview.follow(data.context,data.turns);
   if(!health&&!probing)await probe();
   if(signal.aborted)throw new DOMException('取消','AbortError');
   return browserText.respond(op,data.context,data.turns,signal,feedback,mode==='auto')
  }
  function controls(){
-  if(!active()||!s||s.report||!$('#aiText'))return;
+  if(!active()||!s||s.report)return;
+  document.querySelectorAll('.talkModes button,#talkDelay,#callVoice,#replyType,#aiAuto,#aiRead').forEach(b=>b.disabled=!!s.status);
+  if(voiceMode){
+   const b=$('[data-act="coach:dialogue"]');
+   if(b){
+    b.disabled=!!s.status||Array.from(s.draft).length>1000;
+    b.querySelector('span').textContent=s.draft.trim()?'提交并继续':s.turns.length?'继续语音对话':'开始语音对话'
+   }
+   paintPack()
+  }
+  if(!$('#aiText'))return;
   const n=Array.from(s.draft).length,bad=n>1000,empty=!s.draft.trim(),busy=!!s.status;
   const word=$('#aiCharacters');
   word.textContent=n+' / 1000';word.classList.toggle('over',bad);
@@ -3248,7 +3938,7 @@ const coachUI=(()=>{
  function say(kind){
   if(!s||s.status)return;
   const old=playing;hush();if(old===kind)return;
-  const voice=localReader();
+  const voice=interviewer();
   if(!voice){toast('当前设备缺少本机日语语音，仍可用麦克风作答。');return}
   playing=kind;syncSound();const id=playId;
   try{
@@ -3268,14 +3958,17 @@ const coachUI=(()=>{
  function after(){
   clearInterval(ticker);
   if(s.status){clock();ticker=setInterval(clock,250)}
-  if(!s.report){if(health)paintHealth();if(!health)probe();controls()}
+  if(!s.report){paintHealth();if(!health)probe();if(voiceMode||rapid)checkVoice();controls()}
  }
  function leave(){
-  hush();run++;mic?.cancel();mic=null;abort?.abort();abort=null;clearInterval(ticker);
+  run++;clearTimeout(liveTimer);clearTimeout(voiceTimeout);hush();mic?.cancel();mic=null;abort?.abort();abort=null;clearInterval(ticker);
+
+  if(s?.live&&s.status==='listen'&&currentLine.trim()){s.draft=currentLine.trim();s.source='日语对话';s.seconds=Math.round((Date.now()-s.started)/1000)}
+  currentLine='';if(s)s.live=false;
   if(s?.status){s.error=['request','record','asr'].includes(s.status)?'录音或转写已取消，麦克风已关闭。':'已停止等待，原回答仍保留在此页。';s.status=''}
  }
- function interrupt(){if(s?.status||playing){leave();if(active())render()}}
- function forget(){leave();s=null}
+ function interrupt(){if(s?.status||playing||reader){leave();if(active())render()}}
+ function forget(){leave();reviewController?.abort();s=null}
  function removeJob(id){if(s?.company===id)forget()}
  const live=id=>id===run&&active()&&!!s;
  function changeStatus(status){s.status=status;s.started=Date.now();s.error='';render()}
@@ -3287,9 +3980,16 @@ const coachUI=(()=>{
   if(s.status)return;
   hush();stopSpeak();
   const id=++run;
+  let firstLevel=0,lastVoice=0,voiced=0;
   const device=mic=createInterviewMic({
    onLevel:vol=>{
     if(!live(id))return;
+    if(s.live&&s.status==='record'){
+     firstLevel||=Date.now();
+     if(vol>.045){lastVoice=Date.now();voiced++}
+     else if(voiced>4&&Date.now()-lastVoice>=gap){stopMic();return}
+     else if(voiced<=4&&Date.now()-firstLevel>17000){pauseLive('没有听到清晰的声音，已关麦。');return}
+    }
     const el=$('.micWave');if(el)el.style.setProperty('--vol',Math.min(1,vol*1.45).toFixed(2))
    },onLimit:()=>{if(live(id))stopMic()},onError:msg=>fail(id,new Error(msg))
   });
@@ -3310,7 +4010,7 @@ const coachUI=(()=>{
    const {text}=await call('transcribe',blob,abort.signal);
    if(!live(id))return;
    if(!text?.trim())throw new Error('没有听到清晰的日语，请重新录音。');
-   abort=null;s.seconds=secs;s.draft=text.trim();s.source='语音转写';
+   abort=null;if(s.live)return handleTurn(text,secs);s.seconds=secs;s.draft=text.trim();s.source='语音转写';
    changeStatus('');
    if(s.auto&&!document.hidden&&Array.from(text).length<=1000)await submit(false);
    else{$('#aiText')?.focus({preventScroll:true});if(text.length>1000)notice('转写超过 1000 字，缩短后即可提交。')}
@@ -3322,7 +4022,9 @@ const coachUI=(()=>{
   if(answer)turns.push({answer,question:question(),seconds:s.seconds,source:s.source||'文字回答'});
   if(!turns.length||(!answer&&!early))return;
   const isReview=early||turns.length>=s.cap;
-  hush();const id=++run;abort=new AbortController();
+  hush();const id=++run;
+  if(isReview){completeReview(turns);return}
+  abort=new AbortController();
   changeStatus(isReview?'review':'follow');
   try{
    const data=await call(s.status,{context:scope(),turns},abort.signal);
@@ -3330,8 +4032,8 @@ const coachUI=(()=>{
    if((!isReview&&!data.question)||(isReview&&(!data.content||!data.language)))throw new Error('面试结果不完整，请重试。');
    abort=null;s.turns=turns;s.draft='';s.source='';s.seconds=0;s.status='';
    s.engine=data.engine;s.reason=data.reason||'';
-   if(isReview){s.report=data;s.completed=stamp()}
-   else{s.next=data.question;s.evidence=data.evidence||''}
+   s.next=data.question;s.evidence=data.evidence||'';
+   if(s.live){retries=0;readTurn();return}
    render();
    if(matchMedia('(max-width: 860px)').matches)$('.aiRun,.aiReview')?.scrollIntoView({block:'start'});
    else window.scrollTo(0,0);
@@ -3341,7 +4043,7 @@ const coachUI=(()=>{
  function download(){
   const r=s.report,lines=['AI 日语面试复盘　'+s.completed+' JST',job(s.company)?.name||'通用面试',opening().title,''];
   for(const [i,t] of s.turns.entries())lines.push(pad(i+1)+'  '+t.question,t.answer,'');
-  if(r.insight)lines.push('AI 面试官点评 · Qwen3',r.insight,'');else lines.push('规则练习','');
+  if(r.insight)lines.push('AI 面试官点评 · Qwen3',r.insight,'');else lines.push(r.pending?'基础复盘 · AI 点评尚未完成':'基础复盘','');
   lines.push('值得保留',r.strength,'','回答内容',r.content,'','日语表达',r.language,'');
   for(const c of r.corrections)lines.push('第 '+c.turn+' 题原话　'+c.before,'建议　'+c.after,c.why,'');
   if(r.example)lines.push('首题改写参考',r.example,'');
@@ -3351,6 +4053,7 @@ const coachUI=(()=>{
  function open(id){
   const doOpen=()=>{
    resetOral();mock=null;
+   if(id&&s?.report)reviewController?.abort();
    if(id||!s||!locked()&&!s.report&&!active())s=make(id||cur()?.id||'',id?0:oralId||1,s?.cap,s?.read,s?.auto);
    speechMode='ai';view='practice';render();window.scrollTo(0,0)
   };
@@ -3362,12 +4065,19 @@ const coachUI=(()=>{
   if(what==='open'||what==='company')return open(value);
   if(!s||!active())return;
   switch(what){
+   case 'mode':if(!s.status){hush();voiceMode=value==='0';s.error='';render()}break;
+   case 'pack':return installPack();
+   case 'dialogue':return beginTalk();
+   case 'pause':return pauseLive();
+   case 'skipRead':if(s.status==='talk')listenTurn();break;
+   case 'turnEnd':if(s.status==='listen')mic?.stop();else if(s.status==='record')stopMic();break;
+   case 'again':if(!s.status){s.draft='';s.source='';s.seconds=0;beginTalk()}break;
    case 'models':return showModels();
    case 'load':if(!installing)$('#aiFile')?.click();break;
    case 'voice':if(!installing)setupFile(null,true);break;
    case 'done':box.close();paintHealth();controls();break;
    case 'switch':mode=mode==='quick'?'auto':'quick';if(mode==='quick')browserText.close();box.close();paintHealth();controls();break;
-   case 'forgetModel':ask('移除浏览器模型？','移除 Qwen3 后仍可使用规则练习。不会删除你的手帖、日语题库或电脑上的模型文件。',async()=>{try{await browserText.forget();mode='auto';paintHealth();controls();toast('已移除 Qwen3')}catch{toast('模型未能移除，请稍后重试。')}},'移除模型');break;
+   case 'forgetModel':ask('移除浏览器模型？','移除 Qwen3 后仍可使用语义追问和基础复盘。不会删除你的手帖、日语题库或电脑上的模型文件。',async()=>{try{await browserText.forget();mode='auto';paintHealth();controls();toast('已移除 Qwen3')}catch{toast('模型未能移除，请稍后重试。')}},'移除模型');break;
    case 'start':return capture();
    case 'stop':return stopMic();
    case 'cancel':leave();render();break;
@@ -3377,7 +4087,7 @@ const coachUI=(()=>{
    case 'copy':copy(s.report.example);break;
    case 'play':return say(value);
    case 'count':if(!locked()){s.cap=Number(value);render()}break;
-   case 'reset':ask('重新设置面试？','本轮问答和复盘会清空。需要保留时，请先导出复盘。',()=>{leave();s=make(s.company,s.n,s.cap,s.read,s.auto);render();window.scrollTo(0,0)},'重新开始');break;
+   case 'reset':ask('重新设置面试？','本轮问答和复盘会清空。需要保留时，请先导出复盘。',()=>{leave();reviewController?.abort();s=make(s.company,s.n,s.cap,s.read,s.auto);render();window.scrollTo(0,0)},'重新开始');break;
   }
  }
  document.addEventListener('input',e=>{
@@ -3391,16 +4101,23 @@ const coachUI=(()=>{
  document.addEventListener('change',e=>{
   if(!active()||!s)return;
   const t=e.target;
+  if(t.id==='callVoice'){talkVoice=t.value;return}
+  if(t.id==='talkDelay'){gap=+t.value;return}
+  if(t.id==='replyType'){rapid=t.value==='fast';paintHealth();if(rapid)checkVoice();return}
   if(t.id==='aiRead'){s.read=t.checked;if(!s.read)hush();return}
   if(t.id==='aiAuto'){s.auto=t.checked;render();return}
   if(locked())return;
   if(t.id==='aiCompany'){hush();s.company=t.value;if(!s.n&&!s.company)s.n=1;render()}
   if(t.id==='aiTopic'){hush();s.n=Number(t.value);render()}
  });
+ if('speechSynthesis' in window)speechSynthesis.addEventListener('voiceschanged',()=>{
+  const sel=$('#callVoice'),list=fastInterview.voices();
+  if(sel&&list.length)sel.innerHTML=opts(list.map(v=>[v.name,v.name.replace(/Microsoft | - Japanese.*| - 日本語.*| Online.*/g,'')]),talkVoice)
+ });
  window.addEventListener('pagehide',()=>{setupAbort?.abort();leave();s=null});
  window.addEventListener('pageshow',e=>{if(e.persisted&&active())render()});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&active()){
-  if(s?.status==='record'||s?.status==='request')interrupt();else hush()
+  if(s?.live||s?.status==='record'||s?.status==='request'||s?.status==='loading')interrupt();else hush()
  }});
  return {page,after,action,leave,forget,interrupt,removeJob}
 

@@ -1,3 +1,6 @@
 voice/whisper-base-q8/** -text
 *.wasm -text
 *.png -text
+*.q8 -text
+*.tar.gz -text
+dialogue/tokens.json -text

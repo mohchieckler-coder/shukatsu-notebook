@@ -1287,3 +1287,56 @@ dialog:has(#mockMethod) .firmTools b{font-size:13px;font-weight:550}
 .aiSettings{position:static;gap:15px}
 .modelReason{color:#8c531c}
 @media(max-width:680px){.aiSettings{gap:12px}.aiModel .between{flex-wrap:wrap}}
+
+.talkModes{display:flex;gap:4px;padding:4px;border-radius:13px;background:#f1f5fc}
+.talkModes .btn{flex:1;border:0;min-height:36px;height:auto;color:#536783;border-radius:10px;font-size:14px;gap:7px}
+.talkModes .current{background:white;color:#215ce1;box-shadow:0 1px 5px #1b4c9620}
+.talkModes .btn.current:disabled{opacity:1}
+.talkConsole{padding:2px 1px 0;display:grid;gap:19px}
+.talkStrip{display:flex;align-items:center;gap:17px}
+.talkStrip b{color:#243854;font-size:16px}
+.talkStrip small,.callOptions small,.talkHelp{display:block;font-size:13px;line-height:1.75;color:#62708f;margin-top:4px}
+.callOptions small{font-size:12px;color:#16766c;margin:0}
+.callOptions,.callOptions .field{display:grid;gap:8px}
+.callOptions{grid-column:1/-1}
+.callOptions .field{margin-top:6px}
+.callOptions .between{font-size:14px}
+.voicePack:empty{display:none}
+.voicePack small{color:#60708a}
+.talkStrip strong{margin-left:auto;color:#204fbb;font-size:19px;font-variant-numeric:tabular-nums}
+.equalizer{width:70px;height:64px;border-radius:19px;display:flex;align-items:center;gap:3px;justify-content:center;flex:none;background:#edf4ff;color:#2562de}
+.equalizer i{width:3px;border-radius:9px;background:currentColor;transform:scaleY(.75);opacity:.8}
+.answeringNow .equalizer{background:#e4f7f2;color:#087c64}
+.speakingNow .equalizer i,.answeringNow .equalizer i{animation:voiceBars .87s ease-in-out infinite alternate}
+.answeringNow .talkStrip b{color:#08755e}
+@keyframes voiceBars{from{transform:scaleY(.4);opacity:.6}to{transform:scaleY(1.25);opacity:1}}
+@media(prefers-reduced-motion:reduce){.equalizer i{animation:none!important}}
+.callActions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.callActions .btn{min-height:46px;font-size:15px;justify-content:center;flex:1}
+.callActions .talkGo{flex:1.65;min-height:50px;border-radius:13px}
+.callCaption{background:#f5f9ff;border:1px solid #dfebfd;border-radius:14px;padding:15px 18px;color:#254679;font-size:14px}
+.callCaption p{margin:10px 0 0;max-height:165px;overflow:auto;font-size:17px;line-height:1.85;color:#132c52}
+.talkHelp{border-top:1px solid #e6edf6;padding-top:14px;margin-top:0}
+.aiInterview .talkHelp{font-size:12px}
+.aiSettings .aiPrefs .field{display:grid}
+.aiSettings .aiPrefs select{max-width:100%}
+#extraReview small{line-height:1.7}
+@media(max-width:860px){
+ .aiLayout.isConversation .aiRun{grid-row:1}
+ .aiLayout.isConversation .aiSettings{grid-row:2}
+ .aiSettings .callOptions{display:grid;grid-template-columns:1fr 1fr;align-items:end}
+ .callOptions .between{grid-area:1/1/2/2}
+ .callOptions #callVoice{grid-area:2/1/3/2}
+ .callOptions .field{grid-area:1/2/3/3;margin:0}
+ .callOptions .voicePack{grid-column:1/-1}
+}
+@media(max-width:480px){
+ .talkStrip{gap:10px}.talkStrip b{font-size:15px}.talkStrip small{font-size:12px}
+ .equalizer{width:50px;height:50px;gap:2px;border-radius:14px}
+ .equalizer i{width:2px}.talkStrip strong{font-size:14px}
+ .talkModes .btn{font-size:13px;padding:5px 6px}.talkModes .btn svg{display:none}
+ .callActions{gap:7px}.callActions .btn{padding:9px;font-size:14px}
+ .callActions .talkGo{flex-basis:100%}
+ .callOptions .between{font-size:12px;flex-wrap:wrap;gap:3px}
+ .callOptions .between small{font-size:11px}
+}
