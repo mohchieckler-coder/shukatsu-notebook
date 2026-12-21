@@ -1365,3 +1365,99 @@ dialog:has(#mockMethod) .firmTools b{font-size:13px;font-weight:550}
 .aiSettings:has(.deepSource){gap:14px}
 @media(max-width:860px){.deepShelf{gap:9px}.deepShelf:has(.deepSource){grid-template-columns:repeat(2,minmax(0,1fr))}.deepSource,.deepOrder,.deepLinks,.deepShelf .field:only-of-type{grid-column:1/-1}.aiSettings .aiCount:has(button:nth-child(4)){grid-column:1/-1}}
 @media(max-width:620px){.aiSteps.many{display:none}.deepList button,.deepList summary{gap:7px;padding:11px 9px}.deepShelf:has(#deepGroup){grid-template-columns:minmax(0,1fr)}.aiQuestion .between{gap:5px}}
+
+/* The same research is available from the list, board, and company record. */
+.pipeline .tr{grid-template-columns:minmax(0,1.95fr) minmax(96px,.91fr) minmax(98px,.9fr) minmax(133px,.89fr) minmax(106px,.75fr) 74px 29px}
+.fitHeading{padding-left:6px}
+.btn.fitEntry{display:inline-flex;position:relative;max-width:100%;min-width:0;min-height:31px;width:fit-content;padding:5px 8px;gap:5px;justify-content:flex-start;color:#285caa;background:#eff5ff;border-radius:8px;font-size:12.5px;font-weight:540;line-height:1.5}
+.fitEntry span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fitEntry svg,.fitStrip svg{flex-shrink:0}
+.fitEntry.fitAdd{color:var(--muted,#627490);background:#f4f6f9}
+.btn.fitEntry:hover,.btn.fitStrip:hover{background:#e1edff;color:#114cc8}
+.ticket .fit-board{margin-left:auto;margin-right:4px;padding:5px;gap:3px;font-size:12px}
+.btn.fitStrip{background:#f4f8ff;border:1px solid #e1ebff;font-size:14px;color:#2556a0;display:flex;justify-content:flex-start;gap:16px;padding:10px 14px;width:100%;white-space:normal;flex-wrap:nowrap;text-align:left;line-height:1.5}
+.fitStrip b{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.fitStrip span{font-weight:500;overflow-wrap:anywhere;color:#2b466b}
+.fitStrip>svg{margin-left:auto}
+dialog.fitModal{width:min(624px,calc(100% - 28px));border-radius:19px}
+dialog.fitModal .dbody{padding:0;display:block}
+dialog.fitModal .panelhead{padding:14px 24px;border-bottom:1px solid #ebeff5}
+.fitSheet{padding:18px 24px;display:grid;gap:17px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.fitTop,.fitMeta,.fitStep,.fitFoot,.fitFoot>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fitTop .identity{min-width:0}
+.fitTop .identity>div{min-width:0}
+.fitSheet .identity h3{font-size:18px;font-weight:680;line-height:1.45;margin:0;color:#112d4d}
+.fitTop .identity small{display:block;white-space:normal;line-height:1.5}
+.fitStep{font-size:12px;color:#516787;gap:1px;font-variant-numeric:tabular-nums;flex-shrink:0}
+.fitStep .icon{width:30px;height:30px;min-height:30px}
+.fitStep span{min-width:54px;text-align:center}
+.fitSheet h4,.fitMeta b{font-size:14px;line-height:1.5;margin:0;font-weight:650;color:#18395d}
+.fitSheet p,.fitEditor p{margin:5px 0 0;font-size:14px;color:#334962;line-height:1.76;white-space:pre-line}
+.fitSheet small,.fitKind{font-size:12px;color:#62758d;font-weight:450;line-height:1.6}
+.fitLead{background:#f3f7ff;padding:15px 17px;border:1px solid #dce8fc;border-radius:13px}
+.fitLead>small{display:block;margin-top:6px}
+.fitKind{background:white;padding:2px 8px;border-radius:6px;color:#3b5d91}
+.fitKind[data-proof="explicit"]{color:#006b56;background:#def5ec}
+.fitTags{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}
+.fitTags span{padding:4px 10px;background:#dfebff;color:#174fbb;font-size:14px;font-weight:600;border-radius:7px;line-height:1.55}
+.fitQuestion{padding:0 0 0 13px;border-left:3px solid #417bed}
+.fitQuestion p{font-size:15px;color:#142d4a}
+.fitSources{border-top:1px solid #e5ebf3;padding-top:13px}
+.fitSource{margin-top:8px}
+.fitSource>div{display:flex;gap:3px 10px;align-items:center;flex-wrap:wrap}
+.fitSource .btn.text{white-space:normal;max-width:100%;text-align:left;line-height:1.4;min-height:21px;padding:0;font-size:13px;overflow-wrap:anywhere}
+.fitSource .btn svg{flex-shrink:0}
+.fitSource p{font-size:13px;color:#54677e;margin-top:3px;line-height:1.55}
+.fitFoot{padding:13px 23px;background:white;border-top:1px solid #e4ebf2;position:sticky;bottom:0}
+.fitEditor{display:grid;gap:13px;grid-template-columns:minmax(0,1fr)}
+.fitRef{padding:9px 11px;border:1px solid #dce4f1;border-radius:10px}
+.fitRef summary{cursor:pointer;font-size:13px;color:#304764;overflow-wrap:anywhere}
+.fitRef .field{margin-top:10px}
+@media(max-width:1100px){
+ .pipeline .tr{grid-template-columns:minmax(0,1fr) 98px 100px 120px 100px 65px 28px}
+ .pipeline .lineActions{gap:0}
+}
+@media(max-width:990px){
+ .pipeline .tr{grid-template-columns:minmax(0,1fr) 98px 100px 121px 104px 28px}
+ .pipeline .lineActions{display:none}
+}
+@media(max-width:860px){
+ .pipeline .tr{grid-template-columns:minmax(0,1fr) 95px 86px 98px 91px 28px;gap:7px;padding-inline:13px}
+ .btn.fit-row{padding:4px;font-size:12px}
+}
+@media(max-width:740px) and (min-width:511px){
+ .pipeline .tr{grid-template-columns:minmax(0,1fr) 92px 93px 85px 28px}
+ .pipeline .milestone{display:none}
+}
+@media(max-width:600px) and (min-width:511px){
+ .pipeline .tr{grid-template-columns:minmax(0,1fr) 88px 91px 41px 27px}
+ .pipeline .fit-row span{display:none}
+ .pipeline .fit-row{padding:8px}
+ .pipeline .fitHeading{font-size:11px;padding:0}
+}
+@media(max-width:510px){
+ .pipeline .tr{grid-template-columns:minmax(0,1fr) 82px 34px;grid-template-rows:auto auto;padding:12px;gap:6px}
+ .pipeline .tr.th,.pipeline .tr .milestone{display:none}
+ .pipeline .fit-row{grid-area:2/1/3/2;max-width:calc(100% - 46px);margin-left:46px;padding:3px 7px;min-height:29px}
+ .pipeline .entry .milestone:has(+ .deadline time){display:block;grid-area:3/1/4/4;padding-left:46px;white-space:normal;overflow-wrap:anywhere}
+ .pipeline .entry .deadline{display:flex;grid-area:2/2/3/4}
+ .btn.fitStrip{padding:10px;gap:9px;font-size:12px}
+ .fitSheet{padding:16px;gap:14px}
+ dialog.fitModal .panelhead,.fitFoot{padding:11px 14px}
+ .fitLead{padding:13px}
+ .fitTop{flex-wrap:wrap;gap:7px}
+ .fitTop .logo{height:35px;width:35px}
+ .fitSheet .identity h3{font-size:16px}
+ .fitTags span{font-size:13px;padding:4px 7px}
+ .fitFoot .btn{font-size:12px;padding-inline:9px}
+ .fitFoot,.fitFoot>div{gap:6px}
+ .fitTop .identity{flex:1 0 170px}
+}
+@media(max-width:365px){
+ .pipeline .fit-row{margin-left:0;max-width:100%}
+ .pipeline .entry .milestone:has(+ .deadline time){padding-left:0}
+}
+@media(min-width:741px) and (max-width:990px){
+ .btn.fit-row{font-size:12px;gap:3px;padding-inline:5px}
+ .pipeline .fit-row svg{width:14px}
+}

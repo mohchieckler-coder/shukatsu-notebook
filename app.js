@@ -669,7 +669,7 @@ async function restoreFile(file){
   if(file.size>5*1024*1024)throw Error('文件超过 5 MB，请选择手帖导出的 JSON 文件。');
   const next=checkBackup(JSON.parse(await file.text()));
   const prior=localStorage.getItem(KEY),priorTab=sessionStorage.getItem(KEY);
-  const describe=()=>`将载入 ${next.jobs.length} 家企业、${next.tasks.length} 条待办、${next.jobs.reduce((sum,j)=>sum+j.es.length,0)} 道 ES 题，以及${next.library?'资料包中的 27 道口语题和 5 组经历':'手帖自带的示例题库'}。`;
+  const describe=()=>`将载入 ${next.jobs.length} 条投递记录、${next.jobs.filter(j=>j.persona).length} 份企业人物像、${next.tasks.length} 条待办、${next.jobs.reduce((sum,j)=>sum+j.es.length,0)} 道 ES 题，以及${next.library?'资料包中的 27 道口语题和 5 组经历':'手帖自带的示例题库'}。`;
   const label=next.library?'个人资料包':'手帖备份';
   dialog('导入本机资料',`<div class="importPreview"><b>${label}</b><p>${describe()}</p><p>文件在浏览器内读取，不会随导入上传到 GitHub。默认仅在此标签页使用，退出前请导出修改。${temporary?'当前临时手帖会被替换并下载备份。':'已有长期记录将保留。'}</p>
   <label><input type="checkbox" name="remember"> 长期保存在此浏览器</label>
@@ -730,6 +730,20 @@ function checkBackup(input) {
     seen.add(x);
     return x;
   }
+  function readPersona(p) {
+    record(p, '人物像');
+    expect(Object.hasOwn(personaKinds, p.kind) && typeof p.kind==='string', '人物像依据');
+    expect(typeof p.date==='string' && isJSTMinute(p.date+'T12:00'), '人物像日期');
+    const traits=list(p.traits,'品质关键词').map(t=>str(t,'品质关键词').trim());
+    expect(traits.length>0 && traits.length<=8 && traits.every(Boolean), '品质关键词');
+    const sources=list(p.sources,'人物像出处').map(s=>{
+      record(s, '人物像出处');
+      return {title:str(s.title,'来源名称'),url:url(s.url,true),evidence:str(s.evidence,'原文摘录')};
+    });
+    expect(sources.length || ['unknown','manual'].includes(p.kind), '人物像出处');
+    return {date:p.date,kind:p.kind,traits,summary:str(p.summary,'人物像解读'),
+      example:str(p.example,'面试建议'),question:str(p.question,'模拟追问'),sources};
+  }
   function readDate(d) {
     record(d, '日程');
     expect(isJSTMinute(d.at), '日本时间');
@@ -768,7 +782,8 @@ function checkBackup(input) {
       note: str(j.note, '备注'), tip: str(j.tip, '建议'), ask: str(j.ask ?? '', '问询内容'),
       study: list(j.study, '企业研究').map(t => t === null ? null : str(t, '企业研究')),
       es: list(j.es, 'ES 列表').map(readES),
-      dates: list(j.dates, '日程列表').map(readDate)
+      dates: list(j.dates, '日程列表').map(readDate),
+      ...(j.persona==null ? {} : {persona:readPersona(j.persona)})
     };
   });
   const day=value=>{expect(typeof value==='string'&&(!value||isJSTMinute(value+'T12:00')),'日期');return value};
@@ -789,7 +804,7 @@ function checkBackup(input) {
   if(input.version===2){
     for(const [key,value] of Object.entries(record(input.speaking,'口语记录'))){
       const r=record(value,'口语记录');
-      expect(/^q([1-9]|1[0-9]|2[0-7])$/.test(key)||(key.startsWith('firm-')&&/^firm-[a-z0-9-]+(?::q(?:[1-9]|1[0-9]|2[0-7]))?$/.test(key)&&jobIDs.has(key.slice(5).split(':')[0])),'口语题号');
+      expect(/^q([1-9]|1[0-9]|2[0-7])$/.test(key)||(key.startsWith('firm-')&&/^firm-[a-z0-9-]+(?::(?:fit|q(?:[1-9]|1[0-9]|2[0-7])))?$/.test(key)&&jobIDs.has(key.slice(5).split(':')[0])),'口语题号');
       speaking[key]={level:int(r.level,3),times:int(r.times),streak:int(r.streak),due:day(r.due),last:day(r.last),seconds:int(r.seconds),star:flag(r.star),memo:str(r.memo,'练习笔记'),draft:str(r.draft,'口语改写')};
     }
   }
@@ -888,6 +903,80 @@ function logo(j){
  const palette=['#2658b8','#087068','#7046a4','#a14a2d','#426796','#855079'];
  const tone=palette[letter.codePointAt(0)%palette.length];
  return '<span class="logo" aria-hidden="true" style="color:'+tone+'">'+esc(letter.toUpperCase())+'</span>'
+}
+
+
+/* Employer research travels with an individual job in the user's backup. */
+const personaKinds={explicit:'招聘方明示',values:'企业价值观',role:'岗位与访谈',video:'官方视频',manual:'个人整理',unknown:'资料待核实'};
+const personaIcon=(w=16)=>`<svg width="${w}" height="${w}" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.7"/><path d="M2.5 20v-1.4A5.5 5.5 0 0 1 8 13.1h2a5.5 5.5 0 0 1 5.5 5.5V20M15.5 9.5l2.4 2.4 4-4.7"/></svg>`;
+function personaEntry(j,mode='row'){
+ const p=j.persona;
+ const text=p?p.traits.join(' · '):'添加人物像';
+ const lead=mode==='board'?'人物像':p?.traits[0]||'添加';
+ return btn('persona:'+j.id,personaIcon()+`<span lang="ja">${esc(lead)}</span>`,'plain fitEntry fit-'+mode+(p?'':' fitAdd'),j.name+' · 人物像 · '+text)
+}
+function personaStrip(j){
+ const p=j.persona;
+ return btn('persona:'+j.id,`<b>${personaIcon(18)}人物像</b><span lang="ja">${esc(p?p.traits.join('　·　'):'添加企业看重的品质和资料出处')}</span>${ic('right',15)}`,'plain fitStrip',j.name+' · 人物像')
+}
+function personaSource(s){
+ const u=new URL(s.url),video=/(\.|^)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(u.hostname);
+ return `<div class="fitSource"><div>${link(s.title,s.url,'text')}<small>${esc(u.hostname.replace(/^www\./,''))}</small></div>${s.evidence?`<p lang="ja">${esc(s.evidence)}</p>`:''}${video?'<small>视频为延伸资料，章节标题仅供定位。</small>':''}</div>`
+}
+function showPersona(id){
+ const j=job(id),p=j?.persona;
+ if(!j)return;
+ if(!p)return editPersona(id);
+ const people=view==='jobs'?filteredList().filter(c=>c.persona):[],index=people.indexOf(j);
+ const step=(off,label,dir)=>index<0||!people[index+off]?`<button type="button" class="btn icon" disabled aria-label="${label}">${ic(dir,16)}</button>`:icon('persona:'+people[index+off].id,dir,label,16);
+ const nav=index>=0&&people.length>1?`<div class="fitStep">${step(-1,'上一家','left')}<span>${index+1} / ${people.length}</span>${step(1,'下一家','right')}</div>`:'';
+ const details=p.kind==='explicit'?'招聘方看重什么':p.kind==='values'?'从企业价值观看':p.kind==='role'?'从岗位与访谈看':p.kind==='video'?'从官方视频看':'人物像笔记';
+ const practice=p.question?btn('fitRound:'+id,ic('mic',16)+'练习这题','primary compact'):'';
+ dialog('企业人物像',`<div class="fitSheet">
+  <div class="fitTop"><div class="identity">${logo(j)}<div><h3>${esc(j.name)}</h3><small lang="ja">${esc(j.role)}</small></div></div>${nav}</div>
+  <section class="fitLead"><div class="fitMeta"><b>${details}</b><span class="fitKind" data-proof="${p.kind}">${personaKinds[p.kind]}</span></div>
+    <div class="fitTags">${p.traits.map(t=>`<span lang="ja">${esc(t)}</span>`).join('')}</div>
+    <p>${esc(p.summary)}</p>
+    ${['role','values','video'].includes(p.kind)?'<small>以上品质依据公开资料归纳，具体筛选标准以对应岗位为准。</small>':''}
+  </section>
+  ${p.example?`<section><h4>面试中怎么体现</h4><p>${esc(p.example)}</p></section>`:''}
+  ${p.question?`<section class="fitQuestion"><div class="fitMeta"><h4>日语模拟追问</h4><small>练习题</small></div><p lang="ja">${esc(p.question)}</p></section>`:''}
+  <section class="fitSources"><div class="fitMeta"><h4>资料依据</h4><small>${esc(p.date)} 整理</small></div>${p.sources.length?p.sources.map(personaSource).join(''):'<small>尚未添加出处</small>'}</section>
+ </div><div class="fitFoot">${btn('editFit:'+id,ic('es',15)+'编辑','text')}<div>${btn('copyFit:'+id,ic('copy',15)+'复制要点','sub compact')}${practice}</div></div>`);
+ box.classList.add('fitModal');
+ box.querySelector('.dbody').scrollTop=0;
+ box.querySelector('[data-act="close"]')?.focus({preventScroll:true});
+}
+function copyPersona(id){
+ const j=job(id),p=j.persona;
+ copy([j.name+' · '+j.role,personaKinds[p.kind]+' · '+p.traits.join(' / '),p.summary,p.example&&'面试准备　'+p.example,p.question&&'模拟追问　'+p.question,...p.sources.map(s=>s.title+'　'+s.url)].filter(Boolean).join('\n\n'))
+}
+function practicePersona(id){
+ const j=job(id),p=j?.persona;if(!p?.question)return;
+ const card={n:0,key:'firm-'+id+':fit',title:'人物像 · '+p.traits[0],prompt:p.question,cue:p.traits,answer:'',tip:p.example||p.summary,follow:'その経験から学んだことを、当社の仕事でどのように生かしたいですか。'};
+ launchRound([card],j,60,false)
+}
+function editPersona(id){
+ const j=job(id),p=j.persona,links=[...(p?.sources||[])];
+ if(links.length<6)links.push({});
+ const area=(name,label,rows=2,required=false)=>fld(label,`<textarea name="${name}" rows="${rows}" ${required?'required':''}>${esc(p?.[name]||'')}</textarea>`);
+ const fields=links.map((s,i)=>`<details class="fitRef" ${!i?'open':''}><summary>出处 ${i+1}${s.url?' · '+esc(s.title):' · 可补充'}</summary>
+ ${fld('页面或视频标题',input('title'+i,s.title))}
+ ${fld('链接',input('url'+i,s.url,'type="url" placeholder="https://"'))}
+ ${fld('日语原文关键词或视频章节',input('evidence'+i,s.evidence))}</details>`).join('');
+ dialog(p?'编辑人物像':'添加人物像',`<div class="fitEditor"><strong>${esc(j.name)}</strong>
+ ${!p?`<p>参考招聘页中的「求める人物像」、岗位介绍或官方视频，记录企业看重的品质。${link('查看招聘页',j.url,'text')}</p>`:''}
+ ${fld('品质关键词（用逗号分隔）',input('traits',p?.traits.join('，'),'required placeholder="例如  主体性，対話力，探究心"'))}
+ ${fld('判断依据',`<select name="kind">${opts(Object.entries(personaKinds),p?.kind||'manual')}</select>`)}
+ ${area('summary','品质与具体行为',3,true)}${area('example','面试中怎么体现')}${area('question','日语模拟追问')}${fields}</div>`,f=>{
+  const traits=[...new Set(f.traits.split(/[，,、\n]/).map(t=>t.trim()).filter(Boolean))];
+  if(!traits.length||traits.length>8||!f.summary.trim())return toast('请填写 1 至 8 个关键词和具体行为。');
+  const sources=links.map((_,i)=>({title:f['title'+i].trim(),url:f['url'+i].trim(),evidence:f['evidence'+i].trim()})).filter(s=>s.url||s.title||s.evidence);
+  if(sources.some(s=>!s.title||!safeURL(s.url)||!/^https:\/\//i.test(s.url)||new URL(s.url).username||new URL(s.url).password))return toast('出处须同时填写标题和有效的 HTTPS 链接。');
+  if(!sources.length&&!['manual','unknown'].includes(f.kind))return toast('请补充官方出处，或将依据改为个人整理。');
+  j.persona={date:today(),kind:f.kind,traits,summary:f.summary.trim(),example:f.example.trim(),question:f.question.trim(),sources};
+  const ok=save();box.close();render();showPersona(id);toast(ok?'人物像已保存':'仅在本页生效，请备份')
+ },'保存人物像');
 }
 
 
@@ -1000,10 +1089,10 @@ function lateNotice(){
  return `<div class="late">${ic('clock')}<span>${late.length} 项日程已过期，请核对提交记录。${alt?esc(alt.job.name)+' 还有备选批次，可在选考节点中切换。':''}</span>${btn(alt?'detail:'+alt.job.id:'alerts','去核对 '+ic('right',15),'text')}</div>`
 }
 function home(){return hero()+portableBar()+lateNotice()+`<div class="layout"><div id="jobs">${jobPanel()}</div><aside>${dailyPanel()}${oralTeaser()}${miniCalendar()}</aside></div>`}
-function searchField(v='',popup=false){return `<label class="finder">${ic('search',19)}<input type="search" id="${popup?'searchPop':'keyword'}" placeholder="搜索企业、职位或批次" value="${esc(v)}" ${popup?'autofocus':''}></label>`}
+function searchField(v='',popup=false){return `<label class="finder">${ic('search',19)}<input type="search" id="${popup?'searchPop':'keyword'}" placeholder="搜索企业、职位、批次或人物像" value="${esc(v)}" ${popup?'autofocus':''}></label>`}
 const filterControl=()=>`<div class="selectBtn">${ic('sliders',16)}${filter<0?'筛选':stages[filter]}${ic('down',14)}<select id="filter" aria-label="按投递阶段筛选">${opts([[-1,'全部阶段'],...stages.map((s,i)=>[i,s])],filter)}</select></div>`;
 function jobPanel(){return `<section class="card"><div class="panelhead"><h2>投递追踪 <span class="number">${db.jobs.length}</span></h2><div class="row">${filterControl()}${btn('newJob',ic('plus',17)+'添加企业','primary compact')}</div></div><div id="rows">${rows()}</div></section>`}
-const match=(j,q)=>[j.name,j.role,j.group].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+const match=(j,q)=>[j.name,j.role,j.group,...(j.persona?.traits||[]),j.persona?.summary].join(' ').toLowerCase().includes(q.trim().toLowerCase());
 function identity(j){return `<span class="identity">${logo(j)}<span><strong>${esc(j.name)}</strong><small lang="ja">${esc(j.role||j.group||'未设职位')}</small></span></span>`}
 function dayChip(d){
  const short=d.job.name;
@@ -1055,7 +1144,7 @@ const popupTrigger=j=>`<button type="button" class="btn icon menuButton" data-ac
 function companyRow(j){
  const e=next(j),milestone=e?.title||(j.stage===8?'已暂缓':isActive(j)?'待确认':'—');
  return `<div class="tr entry" data-id="${j.id}"><button class="nameHit" data-act="detail:${j.id}" title="${esc(j.name+' · '+j.role)}">${identity(j)}</button>${stageButton(j)}
- <span class="milestone">${esc(milestone)}</span>${deadline(j,e)}${view==='jobs'?`<div class="lineActions">${icon('editES:'+j.id,'es','编辑 ES',17)}${icon('newDate:'+j.id,'cal','添加日程',17)}</div>`:''}${popupTrigger(j)}</div>`
+ <span class="milestone">${esc(milestone)}</span>${deadline(j,e)}${view==='jobs'?`${personaEntry(j)}<div class="lineActions">${icon('editES:'+j.id,'es','编辑 ES',17)}${icon('newDate:'+j.id,'cal','添加日程',17)}</div>`:''}${popupTrigger(j)}</div>`
 }
 function board(list){
  const ids=Array.from(new Set(list.map(j=>j.stage))).sort((a,b)=>a-b);
@@ -1067,14 +1156,14 @@ function board(list){
 }
 function boardTicket(j){
  let e=next(j);
- return `<article class="ticket"><div class="between">${stageButton(j)}${popupTrigger(j)}</div><button class="nameHit" data-act="detail:${j.id}">${identity(j)}</button>
+ return `<article class="ticket"><div class="between">${stageButton(j)}${personaEntry(j,'board')}${popupTrigger(j)}</div><button class="nameHit" data-act="detail:${j.id}">${identity(j)}</button>
  <div class="ticketTime">${e?`<span>${esc(e.title)}</span>${deadline(j,e)}`:isActive(j)?btn('newDate:'+j.id,ic('plus',14)+'添加选考节点','text'):'<small>提醒已暂停</small>'}</div></article>`
 }
 function rows(){
  const list=filteredList(),full=view==='jobs';
  if(!list.length)return `<div class="empty"><h3>${db.jobs.length?'没有符合条件的企业':'从第一家企业开始'}</h3>${db.jobs.length?btn('reset','查看全部企业','text'):btn('newJob','添加企业','text')}</div>`;
  if(full&&displayMode==='board')return board(list);
- return `<div class="tr th"><span>企业 / 职位</span><span>当前阶段</span><span class="milestone">下一节点</span>${btn('sort','截止日期'+ic(desc?'desc':'asc',14),'plain'+(desc?' blue':''),'按截止日期排序，当前'+(desc?'从晚到早':'从早到晚'))}${full?'<span class="lineActions">快速操作</span>':''}<span></span></div>`+
+ return `<div class="tr th"><span>企业 / 职位</span><span>当前阶段</span><span class="milestone">下一节点</span>${btn('sort','截止日期'+ic(desc?'desc':'asc',14),'plain'+(desc?' blue':''),'按截止日期排序，当前'+(desc?'从晚到早':'从早到晚'))}${full?'<span class="fitHeading">人物像</span><span class="lineActions">快速操作</span>':''}<span></span></div>`+
  list.slice(0,full?undefined:6).map(companyRow).join('')+(full?'':btn('jobs','查看全部投递 '+ic('arrow',16),'plain more'))
 }
 const quick=document.createElement('div');
@@ -1091,7 +1180,7 @@ function quickMenu(id){
  let el=$('[data-act="quick:'+id+'"]'),j=job(id);
  if(menuAnchor===el)return hideMenu(true);
  hideMenu();menuAnchor=el;el.setAttribute('aria-expanded','true');
- quick.innerHTML=`<strong>${esc(j.name)}</strong>${btn('detail:'+id,ic('book',16)+'企业详情','plain')}${btn('editES:'+id,ic('es',16)+'撰写 ES','plain')}${btn('mockSetup:'+id,ic('mic',16)+'企业模拟','plain')}${btn('planWork:'+id,ic('clock',16)+'倒排计划','plain')}${btn('newDate:'+id,ic('cal',16)+'添加日程','plain')}${btn('newTask:'+id,ic('list',16)+'加入今日待办','plain')}${btn('editJob:'+id,ic('case',16)+'编辑企业','plain')}${link('申请入口',j.url,'plain')}`;
+ quick.innerHTML=`<strong>${esc(j.name)}</strong>${btn('detail:'+id,ic('book',16)+'企业详情','plain')}${btn('persona:'+id,personaIcon()+'人物像','plain')}${btn('editES:'+id,ic('es',16)+'撰写 ES','plain')}${btn('mockSetup:'+id,ic('mic',16)+'企业模拟','plain')}${btn('planWork:'+id,ic('clock',16)+'倒排计划','plain')}${btn('newDate:'+id,ic('cal',16)+'添加日程','plain')}${btn('newTask:'+id,ic('list',16)+'加入今日待办','plain')}${btn('editJob:'+id,ic('case',16)+'编辑企业','plain')}${link('申请入口',j.url,'plain')}`;
  quick.hidden=false;
  const b=el.getBoundingClientRect(),h=quick.offsetHeight,w=quick.offsetWidth;
  quick.style.left=Math.max(10,Math.min(b.right-w,innerWidth-w-14))+'px';
@@ -1198,6 +1287,7 @@ function detailPage(){
    <div class="selectBtn">${badge(j)}${ic('down',15)}<select id="stage" aria-label="更改阶段">${opts(stages.map((s,i)=>[i,s]),j.stage)}</select></div>
   </div>
   ${j.group||j.links.length?`<div class="dossierSources">${j.group?'<span>'+esc(j.group)+'</span>':''}${j.links.map(([t,u])=>link(t,u,'text')).join('')}</div>`:''}
+  ${personaStrip(j)}
   ${j.note?info(j.note):''}
   ${j.ask?`<details><summary>向招聘方确认资格 · 日文询问稿</summary><p lang="ja">${esc(j.ask)}</p>${btn('copyAsk',ic('copy',16)+'复制询问稿','sub compact')}</details>`:''}
  </section>
@@ -1797,7 +1887,7 @@ function oralReveal(q){
  const r=writingFor(q),inCompany=!!mock?.job;
  return `<div class="spokenBody">
  <div class="between"><div class="scriptTabs">${btn('otab:source',q.n?'原稿':'企业材料','plain '+(oralTab==='source'?'sel':''))}${btn('otab:mine',inCompany?'企业版':'我的改写','plain '+(oralTab==='mine'?'sel':''))}</div><div class="row">${icon('say:answer','listen','朗读当前稿（日语本机语音）',17)}${icon('copyOral','copy','复制当前稿',17)}</div></div>
- ${oralTab==='source'?`<p lang="ja" class="oralAnswer">${esc(q.answer||'尚无志望理由稿。可在「企业版」写下你的回答。')}</p>${q.n?`<small>${esc(q.stamp)}　·　${Array.from(q.answer).length} 字　·　朗读需本机日语语音</small>`:q.answer?'<small>取自企业已有材料，口述时请用「御社」。</small>':''}`:
+ ${oralTab==='source'?`<p lang="ja" class="oralAnswer">${esc(q.answer||(q.key.endsWith(':fit')?'按照下方建议回想一个真实片段，在「企业版」写下你的回答。':'尚无志望理由稿。可在「企业版」写下你的回答。'))}</p>${q.n?`<small>${esc(q.stamp)}　·　${Array.from(q.answer).length} 字　·　朗读需本机日语语音</small>`:q.answer?'<small>取自企业已有材料，口述时请用「御社」。</small>':''}`:
  `<textarea lang="ja" rows="6" data-oral-field="draft" placeholder="把这道题改写成你说起来更顺口的版本…" aria-label="我的日语改写">${esc(r.draft)}</textarea><div class="between"><small>${inCompany?'仅用于当前企业':'保留原稿，改写单独保存'}</small>${q.answer?btn('takeSource',q.n?'带入原稿':'带入企业材料','text'):''}</div>`}
  ${inCompany&&q.n&&recordFor(q).draft?`<details class="oldDraft"><summary>对照我的通用改写</summary><p lang="ja">${esc(recordFor(q).draft)}</p>${btn('takeSource:general','带入通用改写','text')}</details>`:''}
  <div class="oralTip">${ic('spark',16)}<span>${esc(q.tip)}</span></div>
@@ -4300,6 +4390,10 @@ function act(action,a,b){
  case 'mode':displayMode=a;render();$('[data-act="mode:'+a+'"]')?.focus({preventScroll:true});break;
  case 'category':section=a;updateRows();$('[data-act="category:'+a+'"]')?.focus({preventScroll:true});break;
  case 'quick':quickMenu(a);break;
+ case 'persona':showPersona(a);break;
+ case 'editFit':editPersona(a);break;
+ case 'copyFit':copyPersona(a);break;
+ case 'fitRound':practicePersona(a);break;
  case 'settings':settings();break;
  case 'exitTemporary':exitTemporary();break;
  case 'blank':startBlank();break;
