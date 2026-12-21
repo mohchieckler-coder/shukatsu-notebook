@@ -669,7 +669,7 @@ async function restoreFile(file){
   if(file.size>5*1024*1024)throw Error('文件超过 5 MB，请选择手帖导出的 JSON 文件。');
   const next=checkBackup(JSON.parse(await file.text()));
   const prior=localStorage.getItem(KEY),priorTab=sessionStorage.getItem(KEY);
-  const describe=()=>`将载入 ${next.jobs.length} 条投递记录、${next.jobs.filter(j=>j.persona).length} 份企业人物像、${next.tasks.length} 条待办、${next.jobs.reduce((sum,j)=>sum+j.es.length,0)} 道 ES 题，以及${next.library?'资料包中的 27 道口语题和 5 组经历':'手帖自带的示例题库'}。`;
+  const describe=()=>`将载入 ${next.jobs.length} 条投递记录、${next.jobs.filter(j=>j.persona).length} 份企业人物像（${next.jobs.reduce((n,j)=>n+(j.persona?.samples?.length||0),0)} 个品质示例）、${next.tasks.length} 条待办、${next.jobs.reduce((sum,j)=>sum+j.es.length,0)} 道 ES 题，以及${next.library?'资料包中的 27 道口语题和 5 组经历':'手帖自带的示例题库'}。`;
   const label=next.library?'个人资料包':'手帖备份';
   dialog('导入本机资料',`<div class="importPreview"><b>${label}</b><p>${describe()}</p><p>文件在浏览器内读取，不会随导入上传到 GitHub。默认仅在此标签页使用，退出前请导出修改。${temporary?'当前临时手帖会被替换并下载备份。':'已有长期记录将保留。'}</p>
   <label><input type="checkbox" name="remember"> 长期保存在此浏览器</label>
@@ -741,7 +741,16 @@ function checkBackup(input) {
       return {title:str(s.title,'来源名称'),url:url(s.url,true),evidence:str(s.evidence,'原文摘录')};
     });
     expect(sources.length || ['unknown','manual'].includes(p.kind), '人物像出处');
-    return {date:p.date,kind:p.kind,traits,summary:str(p.summary,'人物像解读'),
+    const examples={};
+    if(p.samples!=null){
+      const used=new Set();
+      examples.samples=list(p.samples,'日语示例').map(s=>{
+        record(s,'示例');
+        expect(traits.includes(s.trait)&&!used.has(s.trait)&&typeof s.ja==='string'&&s.ja.trim(),'品质示例');
+        used.add(s.trait);return {trait:s.trait,ja:s.ja};
+      });
+    }
+    return {...examples,date:p.date,kind:p.kind,traits,summary:str(p.summary,'人物像解读'),
       example:str(p.example,'面试建议'),question:str(p.question,'模拟追问'),sources};
   }
   function readDate(d) {
@@ -768,12 +777,29 @@ function checkBackup(input) {
   if (![1,2].includes(input.version)) throw new Error('不支持此备份版本，请选择本手帖导出的 JSON 文件。');
   const p = record(input.profile, '个人资料');
   const profile = {name: str(p.name, '姓名'), axis: str(p.axis, '求职方向'), bio: str(p.bio, '个人简介')};
+  const plan={};
+  const validDate=s=>typeof s==='string'&&isJSTMinute(s+'T12:00');
+  if(input.weekly!=null){
+    const {start,min,stretch,base}=record(input.weekly,'周目标');
+    expect(validDate(start)&&weekMonday(start)===start,'周目标起始日');
+    expect([min,stretch,base].every(v=>Number.isInteger(v)&&v>=1&&v<=999)&&stretch>=min,'周目标');
+    plan.weekly={start,min,stretch,base};
+  }
   const jobs = list(input.jobs, '企业列表').map(j => {
     record(j, '企业');
+    const log={};
+    if(j.appliedOn!=null){
+      expect(validDate(j.appliedOn),'正式投递日期');log.appliedOn=j.appliedOn;
+    }
+    if(j.weeklyPick!=null){
+      const {rank,action,verify}=record(j.weeklyPick,'候选计划');
+      expect(Number.isSafeInteger(rank)&&rank>=1,'候选顺位');
+      log.weeklyPick={rank,action:str(action,'候选行动'),verify:flag(verify,'须核实')};
+    }
     expect(Number.isInteger(j.stage) && j.stage >= 0 && j.stage < stages.length, '选考阶段');
     if(!storyIDs.includes(j.story))throw Error('此备份未包含对应的经历素材，请在本机版「资料与备份」中选择「导出网页版资料包」。');
     return {
-      id: unique(j.id, jobIDs), name: str(j.name, '企业名称'), role: str(j.role, '岗位'),
+      ...log,id: unique(j.id, jobIDs), name: str(j.name, '企业名称'), role: str(j.role, '岗位'),
       stage: j.stage, story: j.story, group: str(j.group, '招聘渠道'), url: url(j.url),
       links: list(j.links, '参考链接').map(pair => {
         expect(Array.isArray(pair) && pair.length === 2, '参考链接');
@@ -808,7 +834,7 @@ function checkBackup(input) {
       speaking[key]={level:int(r.level,3),times:int(r.times),streak:int(r.streak),due:day(r.due),last:day(r.last),seconds:int(r.seconds),star:flag(r.star),memo:str(r.memo,'练习笔记'),draft:str(r.draft,'口语改写')};
     }
   }
-  return {version:2,library,profile,jobs,tasks,notes,speaking,lastOral:int(input.lastOral??1,27)||1};
+  return {version:2,library,profile,jobs,tasks,notes,speaking,...plan,lastOral:int(input.lastOral??1,27)||1};
 }
 
 function isJSTMinute(at) {
@@ -923,6 +949,12 @@ function personaSource(s){
  const u=new URL(s.url),video=/(\.|^)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(u.hostname);
  return `<div class="fitSource"><div>${link(s.title,s.url,'text')}<small>${esc(u.hostname.replace(/^www\./,''))}</small></div>${s.evidence?`<p lang="ja">${esc(s.evidence)}</p>`:''}${video?'<small>视频为延伸资料，章节标题仅供定位。</small>':''}</div>`
 }
+function personaExamples(j){
+ const items=j.persona.samples;
+ if(!items?.length)return '';
+ return '<section class="traitExamples"><div class="fitMeta"><h4>用什么例子来说明</h4><small>日语口述示例 · '+items.length+' 条</small></div><small>按品质展开。请核对真实经历，假设场景仅说明你会怎么做。</small>'+
+ items.map(({trait,ja},i)=>'<details '+(i?'':'open')+'><summary lang="ja"><span>'+esc(trait)+'</span></summary><div><p lang="ja">'+esc(ja)+'</p>'+btn('copyTrait:'+j.id+':'+i,ic('copy',14)+'复制例句','text compact')+'</div></details>').join('')+'</section>'
+}
 function showPersona(id){
  const j=job(id),p=j?.persona;
  if(!j)return;
@@ -940,6 +972,7 @@ function showPersona(id){
     ${['role','values','video'].includes(p.kind)?'<small>以上品质依据公开资料归纳，具体筛选标准以对应岗位为准。</small>':''}
   </section>
   ${p.example?`<section><h4>面试中怎么体现</h4><p>${esc(p.example)}</p></section>`:''}
+  ${personaExamples(j)}
   ${p.question?`<section class="fitQuestion"><div class="fitMeta"><h4>日语模拟追问</h4><small>练习题</small></div><p lang="ja">${esc(p.question)}</p></section>`:''}
   <section class="fitSources"><div class="fitMeta"><h4>资料依据</h4><small>${esc(p.date)} 整理</small></div>${p.sources.length?p.sources.map(personaSource).join(''):'<small>尚未添加出处</small>'}</section>
  </div><div class="fitFoot">${btn('editFit:'+id,ic('es',15)+'编辑','text')}<div>${btn('copyFit:'+id,ic('copy',15)+'复制要点','sub compact')}${practice}</div></div>`);
@@ -949,11 +982,11 @@ function showPersona(id){
 }
 function copyPersona(id){
  const j=job(id),p=j.persona;
- copy([j.name+' · '+j.role,personaKinds[p.kind]+' · '+p.traits.join(' / '),p.summary,p.example&&'面试准备　'+p.example,p.question&&'模拟追问　'+p.question,...p.sources.map(s=>s.title+'　'+s.url)].filter(Boolean).join('\n\n'))
+ copy([j.name+' · '+j.role,personaKinds[p.kind]+' · '+p.traits.join(' / '),p.summary,...(p.samples||[]).map(s=>s.trait+'　'+s.ja),p.example&&'面试准备　'+p.example,p.question&&'模拟追问　'+p.question,...p.sources.map(s=>s.title+'　'+s.url)].filter(Boolean).join('\n\n'))
 }
 function practicePersona(id){
  const j=job(id),p=j?.persona;if(!p?.question)return;
- const card={n:0,key:'firm-'+id+':fit',title:'人物像 · '+p.traits[0],prompt:p.question,cue:p.traits,answer:'',tip:p.example||p.summary,follow:'その経験から学んだことを、当社の仕事でどのように生かしたいですか。'};
+ const card={n:0,key:'firm-'+id+':fit',title:'人物像 · '+p.traits[0],prompt:p.question,cue:p.traits,answer:(p.samples||[]).map(s=>s.ja).join('\n\n'),tip:p.example||p.summary,follow:'その経験から学んだことを、当社の仕事でどのように生かしたいですか。'};
  launchRound([card],j,60,false)
 }
 function editPersona(id){
@@ -968,15 +1001,168 @@ function editPersona(id){
  ${!p?`<p>参考招聘页中的「求める人物像」、岗位介绍或官方视频，记录企业看重的品质。${link('查看招聘页',j.url,'text')}</p>`:''}
  ${fld('品质关键词（用逗号分隔）',input('traits',p?.traits.join('，'),'required placeholder="例如  主体性，対話力，探究心"'))}
  ${fld('判断依据',`<select name="kind">${opts(Object.entries(personaKinds),p?.kind||'manual')}</select>`)}
- ${area('summary','品质与具体行为',3,true)}${area('example','面试中怎么体现')}${area('question','日语模拟追问')}${fields}</div>`,f=>{
+ ${area('summary','品质与具体行为',3,true)}${area('example','面试中怎么体现')}${area('question','日语模拟追问')}
+ <details class="fitRef"><summary>日语口述示例 · 按关键词顺序填写</summary>
+ <small>每个关键词对应一条示例。更改顺序时请一起核对示例。</small>
+ <div class="sampleFields"></div></details>${fields}</div>`,f=>{
   const traits=[...new Set(f.traits.split(/[，,、\n]/).map(t=>t.trim()).filter(Boolean))];
   if(!traits.length||traits.length>8||!f.summary.trim())return toast('请填写 1 至 8 个关键词和具体行为。');
   const sources=links.map((_,i)=>({title:f['title'+i].trim(),url:f['url'+i].trim(),evidence:f['evidence'+i].trim()})).filter(s=>s.url||s.title||s.evidence);
   if(sources.some(s=>!s.title||!safeURL(s.url)||!/^https:\/\//i.test(s.url)||new URL(s.url).username||new URL(s.url).password))return toast('出处须同时填写标题和有效的 HTTPS 链接。');
   if(!sources.length&&!['manual','unknown'].includes(f.kind))return toast('请补充官方出处，或将依据改为个人整理。');
-  j.persona={date:today(),kind:f.kind,traits,summary:f.summary.trim(),example:f.example.trim(),question:f.question.trim(),sources};
+  const samples=traits.map((trait,i)=>({trait,ja:(f['sample'+i]||'').trim()})).filter(s=>s.ja);
+  if(Object.entries(f).some(([k,v])=>/^sample\d+$/.test(k)&&+k.slice(6)>=traits.length&&v.trim()))return toast('还有没有对应关键词的口述示例，请先核对。');
+  j.persona={...(samples.length?{samples}:{}),date:today(),kind:f.kind,traits,summary:f.summary.trim(),example:f.example.trim(),question:f.question.trim(),sources};
   const ok=save();box.close();render();showPersona(id);toast(ok?'人物像已保存':'仅在本页生效，请备份')
  },'保存人物像');
+ const keyword=box.querySelector('input[name="traits"]'),fieldsBox=box.querySelector('.sampleFields');
+ function syncExampleFields(){
+  const vals=[...new Set(keyword.value.split(/[，,、\n]/).map(t=>t.trim()).filter(Boolean))].slice(0,8);
+  const prev=Array.from(fieldsBox.querySelectorAll('textarea'),x=>x.value);
+  const count=Math.max(1,vals.length,prev.reduce((n,x,i)=>x.trim()?i+1:n,0));
+  fieldsBox.innerHTML=Array.from({length:count},(_,i)=>fld('示例 '+(i+1)+'　'+esc(vals[i]||'请补充关键词'),'<textarea rows="3" lang="ja" name="sample'+i+'">'+esc(prev[i]??p?.samples?.find(s=>s.trait===vals[i])?.ja??'')+'</textarea>')).join('');
+ }
+ syncExampleFields();keyword.addEventListener('input',syncExampleFields);
+}
+
+
+/* Dated formal submissions. A stage transition can add a date, later progress keeps it. */
+const shiftJstDay=(iso,n)=>dateStr(new Date(Date.parse(iso+'T00:00:00Z')+86400000*n));
+const weekMonday=iso=>shiftJstDay(iso,-((new Date(iso+'T00:00:00Z').getUTCDay()+6)%7));
+function orgKey(j){
+ const name=j.name.normalize('NFKC').toLowerCase().replace(/\s+/g,'').replace(/\(原[^)]*\)$/,'').replace(/^(株式会社|\(株\))|(?:株式会社|\(株\))$/g,'');
+ return name||j.id
+}
+function markStage(j,stage){
+ const logged=stage===4&&j.stage!==4&&!j.appliedOn;
+ if(logged)j.appliedOn=today();
+ j.stage=stage;
+ return logged
+}
+function weeklyStats(date=today(),clock=japan()){
+ const config=db.weekly,mon=weekMonday(date),sun=shiftJstDay(mon,6),now=clock.slice(0,10);
+ const live=mon<=now&&now<=sun,first=mon===config?.start;
+ const base=!config||mon<config.start?0:first?config.min:config.base,stretch=first?config.stretch:base;
+ const keyset=new Set(),byDay=Array(7).fill(0);
+ const rows=db.jobs.filter(j=>j.appliedOn>=mon&&j.appliedOn<=sun&&j.appliedOn<=now)
+ .sort((a,b)=>a.appliedOn.localeCompare(b.appliedOn)).map(j=>{
+   const k=orgKey(j),duplicate=keyset.has(k);
+   if(!duplicate)byDay[Math.round((Date.parse(j.appliedOn)-Date.parse(mon))/86400000)]++;
+   keyset.add(k);return {j,duplicate}
+ });
+ const count=keyset.size,left=Math.max(0,base-count),extra=Math.max(0,stretch-count);
+ const start=!live?(mon>now?mon:''):clock.slice(11,13)>='21'&&now<sun?shiftJstDay(now,1):now;
+ const slots=start?Math.round((Date.parse(sun)-Date.parse(start))/86400000)+1:0;
+ const spread=(total,i)=>!slots||i<7-slots?0:Math.floor(total/slots)+Number(i-(7-slots)<total%slots);
+ const days=byDay.map((actual,i)=>({date:shiftJstDay(mon,i),actual,min:spread(left,i),max:spread(extra,i)}));
+ const nextDay=days.find(d=>d.max>0),label=nextDay?nextDay.date===now?'今天':nextDay.date===shiftJstDay(now,1)?'明天':md(nextDay.date):'';
+ return {mon,sun,live,first,base,stretch,count,left,extra,rows,days,nextDay,label,now}
+}
+const weekRange=(min,max)=>min+(max>min?'–'+max:'')+' 社';
+function weekHint(w){
+ if(!w.base)return '未设目标';
+ if(!w.extra)return w.stretch>w.base?'已达到冲刺目标':'本周已达标';
+ if(!w.left)return '已达标，冲刺还差 '+w.extra+' 社';
+ return '还差 '+w.left+' 社'+(w.extra>w.left?' · 冲刺还差 '+w.extra+' 社':'')
+}
+function paceHint(w){
+ const d=w.nextDay;
+ return d?w.label+'建议再投 '+(d.min?weekRange(d.min,d.max):'最多 '+d.max+' 社'):'本周目标已完成'
+}
+function weekMeter(w){
+ if(!w.base)return '';
+ return `<div class="wkMeter${!w.left?' achieved':''}" role="progressbar" aria-label="本周正式投递" aria-valuemin="0" aria-valuemax="${w.stretch}" aria-valuenow="${Math.min(w.count,w.stretch)}" aria-valuetext="已投 ${w.count} 社，目标 ${weekRange(w.base,w.stretch)}"><i style="width:${Math.min(100,w.count/w.stretch*100)}%"></i>${w.stretch>w.base?`<b style="left:${100*w.base/w.stretch}%"></b>`:''}</div>`
+}
+function weeklyBanner(){
+ const w=weeklyStats();
+ if(!w.base)return view==='jobs'?`<div class="wkSetup">${btn('weekConfig',ic('cal',16)+'设置每周投递目标','text')}</div>`:'';
+ return `<section class="card wkBanner" aria-label="本周投递目标">
+  <div class="wkHead"><span class="wkCal">${ic('cal',21)}</span><div><h3>本周投递</h3><small>${md(w.mon)} – ${md(w.sun)} · 日本时间</small></div></div>
+  <div class="wkProgress"><div><strong>${w.count}<em> / ${w.base} 社</em></strong>${w.stretch>w.base?`<span>冲刺 ${w.stretch} 社</span>`:''}</div>${weekMeter(w)}</div>
+  <div class="wkHint"><b>${weekHint(w)}</b><small>${w.extra?paceHint(w):'下周目标 '+db.weekly.base+' 社'}</small></div>
+  <div class="wkActions">${btn('week', '每周计划'+ic('right',15),'text compact')}${btn('logApply',ic('plus',15)+'记录投递','sub compact')}</div></section>`
+}
+function weekTask(){
+ if(!db.weekly||taskScope!=='today')return '';
+ const w=weeklyStats();if(!w.left)return '';
+ return btn('weekPool',ic('case',16)+`<span>${paceHint(w)}<small>查看候选企业与下一步</small></span>`+ic('right',15),'plain wkTask')
+}
+function weeklyDetail(j){
+ return `<div class="wkStamp"><span>${ic('cal',16)} 正式投递日　<b>${j.appliedOn?j.appliedOn.replaceAll('-','/'):'未记录'}</b></span>${btn('logApply:'+j.id,j.appliedOn?'修改日期':'记录投递','text')}</div>`
+}
+function weekConfig(){
+ const c=db.weekly||{start:weekMonday(today()),base:10,min:10,stretch:10};
+ const num=(name,v)=>input(name,v,'type="number" min="1" max="999" required');
+ dialog('每周投递目标',`<p>按日本时间从周一到周日统计。首周可以另外设定补投目标，之后每周自动恢复常规目标。</p>
+ ${fld('首周周一',input('start',c.start,'type="date" min="1900-01-01" max="'+today()+'" required'))}
+ <div class="two">${fld('首周保底（社）',num('min',c.min))}${fld('首周冲刺（社）',num('stretch',c.stretch))}</div>
+ ${fld('之后每周（社）',num('base',c.base))}
+ <small>修改目标会重新计算对应周的达标情况，保留所有提交日期。</small>`,f=>{
+   if(weekMonday(f.start)!==f.start)return toast('请选择周一作为起始日');
+   if(+f.stretch<+f.min)return toast('冲刺目标应大于或等于保底目标');
+   db.weekly={start:f.start,min:+f.min,stretch:+f.stretch,base:+f.base};
+   finish('每周目标已保存')
+ },'保存目标')
+}
+function logApply(id,fromWeek){
+ const fixed=job(id),list=db.jobs.slice().sort((a,b)=>Number(!!a.appliedOn)-Number(!!b.appliedOn)||a.name.localeCompare(b.name,'ja'));
+ if(!list.length)return editJob();
+ const period=fromWeek?weeklyStats(fromWeek):null;
+ const date=fixed?.appliedOn||(period&&period.sun<today()?period.sun:today());
+ const remove=fixed?.appliedOn?btn('unlog:'+id,'撤销记录','text'):'';
+ dialog(fixed?.appliedOn?'修改正式投递日':'记录正式投递',`
+ ${fixed?`<b>${esc(fixed.name)}</b><small>${esc(fixed.role)}</small>`:fld('选择企业',`<select name="company" required><option value="">请选择已提交的企业</option>${opts(list.map(j=>[j.id,j.name+' · '+j.role+(j.appliedOn?'（已记 '+j.appliedOn+'）':'')]),'')}</select>`)}
+ ${fld('实际提交日期（日本时间）',input('sent',date,'type="date" min="1900-01-01" max="'+today()+'" required'))}
+ <p>只记录正式申请或本选考 ES。预登记、说明会预约和练习不计入。每条职位记录保留一次投递日，同一企业同一周只计 1 社。</p>
+ <small>保存会将准备阶段更新为「已投递」，保留后续选考阶段。这里只记进度，不会向企业发送材料。</small>`,f=>{
+   const j=fixed||job(f.company);
+   if(!j||!f.sent||f.sent>today()||!isJSTMinute(f.sent+'T12:00'))return toast('请核对企业和已提交日期');
+   if(!fixed&&j.appliedOn)return logApply(j.id,fromWeek);
+   j.appliedOn=f.sent;if(j.stage<4)j.stage=4;
+   const duplicate=weeklyStats(f.sent).rows.some(r=>r.duplicate&&orgKey(r.j)===orgKey(j));
+   finish(duplicate?'已保存，同一公司本周计 1 社':'已记录正式投递 · '+f.sent);
+   if(fromWeek)showWeek(f.sent)
+ },'保存记录',remove)
+}
+function unlog(id){
+ const j=job(id);if(!j?.appliedOn)return;
+ ask('撤销投递记录？',j.name+' 的 '+j.appliedOn+' 将从周统计中移除。'+(j.stage===4?'阶段将改为「待提交」。':'当前选考阶段保持不变。'),()=>{
+   delete j.appliedOn;if(j.stage===4)j.stage=3;finish('已撤销该投递日期')
+ },'撤销记录')
+}
+function weekQueue(){
+ const seen=new Set(db.jobs.filter(j=>j.appliedOn||j.stage>=4).map(orgKey));
+ return db.jobs.filter(j=>j.weeklyPick&&j.stage<4&&!j.appliedOn).sort((a,b)=>a.weeklyPick.rank-b.weeklyPick.rank)
+ .filter(j=>{const key=orgKey(j);if(seen.has(key))return false;seen.add(key);return true})
+}
+function showPool(){
+ const list=weekQueue(),w=weeklyStats(),n=list.filter(j=>!j.weeklyPick.verify).length;
+ dialog('投递候选清单',`<div class="wkPool">
+  <div class="wkPoolTop">${btn('week',ic('left',15)+'每周计划','text')}<small>${weekHint(w)}</small></div>
+  <p>按手帖中的入社偏好与招聘记录整理。先核对最新募集情况和个人资格，正式提交后再计入。已投、暂缓或结束的企业会自动移出。</p>
+  <div class="wkCounts"><b>优先跟进 ${n} 社</b><b>先核实 ${list.length-n} 社</b></div>
+  ${w.left>n?`<small>即使优先组全部提交，距离保底仍差 ${w.left-n} 社。请同步确认备选资格或补充新企业。</small>`:''}
+  ${[false,true].map(verify=>{
+    const subset=list.filter(j=>j.weeklyPick.verify===verify);
+    return !subset.length?'':`<h3>${verify?'先核实资格或入口':'优先跟进'}</h3>`+subset.map(j=>`<div class="wkCandidate"><div>${btn('detail:'+j.id,esc(j.name)+ic('right',14),'text')}<p>${esc(j.weeklyPick.action)}</p></div><div>${link('入口',j.url,'text')}${btn('logApply:'+j.id+':'+w.mon,'记录投递','sub compact')}</div></div>`).join('')
+  }).join('')||'<p>清单中已无待跟进企业。</p>'}
+  ${btn('jobs','查看全部投递','sub compact')} ${btn('newJob','添加企业','sub compact')}
+ </div>`);box.classList.add('weekModal');box.querySelector('.dbody').scrollTop=0
+}
+function showWeek(date=today()){
+ const w=weeklyStats(date);
+ if(!db.weekly)return weekConfig();
+ const regular=weeklyStats(shiftJstDay(w.mon,7)).base;
+ dialog('每周投递计划',`<div class="wkSheet">
+  <div class="wkNav"><div>${icon('week:'+shiftJstDay(w.mon,-7),'left','上一周',16)}<b>${w.mon.replaceAll('-','/')} – ${w.sun.slice(0,4)!==w.mon.slice(0,4)?w.sun.replaceAll('-','/'):md(w.sun)}</b>${icon('week:'+shiftJstDay(w.mon,7),'right','下一周',16)}</div>${w.live?btn('weekConfig','调整目标','text'):btn('week','回到本周','text')}</div>
+  <div class="wkSummary"><div><strong>${w.count} 社</strong>${w.base?'目标 '+weekRange(w.base,w.stretch):'目标设置前'}<b>${weekHint(w)}</b></div>${weekMeter(w)}
+  <small>${w.first?'首周补投 · ':''}${regular?'下周目标 '+regular+' 社 · ':''}日本时间，周一至周日</small></div>
+  <div class="wkGrid">${w.days.map(d=>`<div class="${d.date===w.now?'isToday':''}"><small>周${dow(d.date)}</small><b>${md(d.date)}</b><strong>${d.actual}</strong><em>${d.max?'+'+(d.min===d.max?d.min:d.min+'–'+d.max):'—'}</em></div>`).join('')}</div>
+  <small>上行为已投社数，＋为建议追加量。按剩余天数分配，周一至周六 21 点后从次日排起。</small>
+  <div class="wkControls">${w.live&&db.jobs.some(j=>j.weeklyPick)?btn('weekPool',ic('case',16)+'候选清单 · '+weekQueue().length+' 社','primary compact'):''}${w.mon<=w.now?btn('logApply::'+w.mon,ic('plus',16)+'补记投递','sub compact'):''}</div>
+  <div class="wkLog"><h3>正式投递记录</h3><small>按企业去重。切换到「已投递」时自动记录首次提交日期，进入笔试、面试或结束后保留。预登记和预约请留在准备阶段。</small>
+  ${w.rows.map(({j,duplicate})=>`<div><span><b>${esc(j.name)}</b><small>${md(j.appliedOn)} · ${stages[j.stage]}${duplicate?' · 同社已计':''}</small></span>${btn('logApply:'+j.id+':'+w.mon,'修改日期','text')}</div>`).join('')||'<p>本周暂无正式投递记录。</p>'}</div></div>`);
+ box.classList.add('weekModal');box.querySelector('.dbody').scrollTop=0
 }
 
 
@@ -1088,7 +1274,7 @@ function lateNotice(){
  const alt=late.find(e=>e.job.dates.some(d=>d.alt&&!d.done&&!overdue(d)));
  return `<div class="late">${ic('clock')}<span>${late.length} 项日程已过期，请核对提交记录。${alt?esc(alt.job.name)+' 还有备选批次，可在选考节点中切换。':''}</span>${btn(alt?'detail:'+alt.job.id:'alerts','去核对 '+ic('right',15),'text')}</div>`
 }
-function home(){return hero()+portableBar()+lateNotice()+`<div class="layout"><div id="jobs">${jobPanel()}</div><aside>${dailyPanel()}${oralTeaser()}${miniCalendar()}</aside></div>`}
+function home(){return hero()+portableBar()+lateNotice()+weeklyBanner()+`<div class="layout"><div id="jobs">${jobPanel()}</div><aside>${dailyPanel()}${oralTeaser()}${miniCalendar()}</aside></div>`}
 function searchField(v='',popup=false){return `<label class="finder">${ic('search',19)}<input type="search" id="${popup?'searchPop':'keyword'}" placeholder="搜索企业、职位、批次或人物像" value="${esc(v)}" ${popup?'autofocus':''}></label>`}
 const filterControl=()=>`<div class="selectBtn">${ic('sliders',16)}${filter<0?'筛选':stages[filter]}${ic('down',14)}<select id="filter" aria-label="按投递阶段筛选">${opts([[-1,'全部阶段'],...stages.map((s,i)=>[i,s])],filter)}</select></div>`;
 function jobPanel(){return `<section class="card"><div class="panelhead"><h2>投递追踪 <span class="number">${db.jobs.length}</span></h2><div class="row">${filterControl()}${btn('newJob',ic('plus',17)+'添加企业','primary compact')}</div></div><div id="rows">${rows()}</div></section>`}
@@ -1129,7 +1315,7 @@ function buckets(){
 }
 function jobsPage(){
  return `<div class="heading"><div><h1>投递管理</h1><p>${db.jobs.length} 家企业 · ${db.jobs.filter(isActive).length} 家跟进中 · ${events().filter(d=>!overdue(d)&&dayGap(d.at)<=7).length} 项日程在 7 天内截止</p></div><div class="row">${btn('posting',ic('search',16)+'核对募集要项')}${btn('newJob',ic('plus')+'添加企业','primary')}</div></div>
- <div class="card pipeline"><div class="controls">${searchField(query)}<div class="row">${filterControl()}<div class="modes">${icon('mode:rows','rows','列表视图',17,displayMode==='rows'?'selected':'')}${icon('mode:board','board','看板视图',17,displayMode==='board'?'selected':'')}</div></div></div>
+ ${weeklyBanner()}<div class="card pipeline"><div class="controls">${searchField(query)}<div class="row">${filterControl()}<div class="modes">${icon('mode:rows','rows','列表视图',17,displayMode==='rows'?'selected':'')}${icon('mode:board','board','看板视图',17,displayMode==='board'?'selected':'')}</div></div></div>
  <div class="groupTabs">${buckets()}</div><div id="rows">${rows()}</div></div>`
 }
 function stageButton(j){
@@ -1180,7 +1366,7 @@ function quickMenu(id){
  let el=$('[data-act="quick:'+id+'"]'),j=job(id);
  if(menuAnchor===el)return hideMenu(true);
  hideMenu();menuAnchor=el;el.setAttribute('aria-expanded','true');
- quick.innerHTML=`<strong>${esc(j.name)}</strong>${btn('detail:'+id,ic('book',16)+'企业详情','plain')}${btn('persona:'+id,personaIcon()+'人物像','plain')}${btn('editES:'+id,ic('es',16)+'撰写 ES','plain')}${btn('mockSetup:'+id,ic('mic',16)+'企业模拟','plain')}${btn('planWork:'+id,ic('clock',16)+'倒排计划','plain')}${btn('newDate:'+id,ic('cal',16)+'添加日程','plain')}${btn('newTask:'+id,ic('list',16)+'加入今日待办','plain')}${btn('editJob:'+id,ic('case',16)+'编辑企业','plain')}${link('申请入口',j.url,'plain')}`;
+ quick.innerHTML=`<strong>${esc(j.name)}</strong>${btn('detail:'+id,ic('book',16)+'企业详情','plain')}${btn('persona:'+id,personaIcon()+'人物像','plain')}${btn('logApply:'+id,ic('cal',16)+(j.appliedOn?'修改投递日':'记录投递'),'plain')}${btn('editES:'+id,ic('es',16)+'撰写 ES','plain')}${btn('mockSetup:'+id,ic('mic',16)+'企业模拟','plain')}${btn('planWork:'+id,ic('clock',16)+'倒排计划','plain')}${btn('newDate:'+id,ic('cal',16)+'添加日程','plain')}${btn('newTask:'+id,ic('list',16)+'加入今日待办','plain')}${btn('editJob:'+id,ic('case',16)+'编辑企业','plain')}${link('申请入口',j.url,'plain')}`;
  quick.hidden=false;
  const b=el.getBoundingClientRect(),h=quick.offsetHeight,w=quick.offsetWidth;
  quick.style.left=Math.max(10,Math.min(b.right-w,innerWidth-w-14))+'px';
@@ -1201,11 +1387,11 @@ document.addEventListener('keydown',e=>{
 })
 function changeStage(el){
  let id=el.dataset.stage,record=job(id);
- record.stage=Number(el.value);let ok=save();
+ const logged=markStage(record,Number(el.value));let ok=save();
  render();
  const focus=$('[data-stage="'+id+'"]')||$('#filter');
  focus?.focus({preventScroll:true});
- toast(ok?record.name+' · 已更新为「'+stages[record.stage]+'」':'仅在本页生效，请备份');
+ toast(ok?record.name+' · 已更新为「'+stages[record.stage]+'」'+(logged?' · 已记录今日投递':''):'仅在本页生效，请备份');
 }
 function detailBack(){
  if(backJob&&job(backJob))selected=backJob;
@@ -1287,7 +1473,7 @@ function detailPage(){
    <div class="selectBtn">${badge(j)}${ic('down',15)}<select id="stage" aria-label="更改阶段">${opts(stages.map((s,i)=>[i,s]),j.stage)}</select></div>
   </div>
   ${j.group||j.links.length?`<div class="dossierSources">${j.group?'<span>'+esc(j.group)+'</span>':''}${j.links.map(([t,u])=>link(t,u,'text')).join('')}</div>`:''}
-  ${personaStrip(j)}
+  ${weeklyDetail(j)}${personaStrip(j)}
   ${j.note?info(j.note):''}
   ${j.ask?`<details><summary>向招聘方确认资格 · 日文询问稿</summary><p lang="ja">${esc(j.ask)}</p>${btn('copyAsk',ic('copy',16)+'复制询问稿','sub compact')}</details>`:''}
  </section>
@@ -1366,7 +1552,7 @@ function editJob(id){
  if(!validUrl(f.url))return;
  if(!orig&&(!!f.at!==!!f.title?.trim()||f.at&&!isJSTMinute(f.at)))return toast('请同时填写节点名称和截止时间，或同时留空');
  if(!orig&&f.at)j.dates.push({id:keyID(),title:f.title.trim(),at:f.at,source:'个人记录',url:f.url,done:false,alt:false});
- delete f.title;delete f.at;Object.assign(j,f,{stage:Number(f.stage)});
+ delete f.title;delete f.at;markStage(j,Number(f.stage));delete f.stage;Object.assign(j,f);
  if(!orig){db.jobs.unshift(j);query='';filter=-1}
  finish(orig?'企业信息已更新':'已添加企业');
  if(!orig)go('detail',j.id)
@@ -1887,7 +2073,7 @@ function oralReveal(q){
  const r=writingFor(q),inCompany=!!mock?.job;
  return `<div class="spokenBody">
  <div class="between"><div class="scriptTabs">${btn('otab:source',q.n?'原稿':'企业材料','plain '+(oralTab==='source'?'sel':''))}${btn('otab:mine',inCompany?'企业版':'我的改写','plain '+(oralTab==='mine'?'sel':''))}</div><div class="row">${icon('say:answer','listen','朗读当前稿（日语本机语音）',17)}${icon('copyOral','copy','复制当前稿',17)}</div></div>
- ${oralTab==='source'?`<p lang="ja" class="oralAnswer">${esc(q.answer||(q.key.endsWith(':fit')?'按照下方建议回想一个真实片段，在「企业版」写下你的回答。':'尚无志望理由稿。可在「企业版」写下你的回答。'))}</p>${q.n?`<small>${esc(q.stamp)}　·　${Array.from(q.answer).length} 字　·　朗读需本机日语语音</small>`:q.answer?'<small>取自企业已有材料，口述时请用「御社」。</small>':''}`:
+ ${oralTab==='source'?`<p lang="ja" class="oralAnswer">${esc(q.answer||(q.key.endsWith(':fit')?'按照下方建议回想一个真实片段，在「企业版」写下你的回答。':'尚无志望理由稿。可在「企业版」写下你的回答。'))}</p>${q.n?`<small>${esc(q.stamp)}　·　${Array.from(q.answer).length} 字　·　朗读需本机日语语音</small>`:q.answer?q.key?.endsWith(':fit')?'<small>以上是分项示例。请选用符合自身经历的部分，假设情境请保留假设语气。</small>':'<small>取自企业已有材料，口述时请用「御社」。</small>':''}`:
  `<textarea lang="ja" rows="6" data-oral-field="draft" placeholder="把这道题改写成你说起来更顺口的版本…" aria-label="我的日语改写">${esc(r.draft)}</textarea><div class="between"><small>${inCompany?'仅用于当前企业':'保留原稿，改写单独保存'}</small>${q.answer?btn('takeSource',q.n?'带入原稿':'带入企业材料','text'):''}</div>`}
  ${inCompany&&q.n&&recordFor(q).draft?`<details class="oldDraft"><summary>对照我的通用改写</summary><p lang="ja">${esc(recordFor(q).draft)}</p>${btn('takeSource:general','带入通用改写','text')}</details>`:''}
  <div class="oralTip">${ic('spark',16)}<span>${esc(q.tip)}</span></div>
@@ -1999,7 +2185,7 @@ function dailyPanel(){
  return `<section class="card tasks"><div class="panelhead"><h2>今日待办 <span class="fraction">${done} / ${count}</span></h2><div class="row">${db.jobs.length?btn('planWork',ic('cal',15)+'倒排计划','text'):''}${icon('newTask','plus','添加待办',20)}</div></div>
  <div class="progressTrack" role="progressbar" aria-label="今日完成进度" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div style="width:${percent}%"></div></div>
  ${later.length||taskScope!=='today'||db.tasks.some(t=>t.due||t.planKey)?`<div class="taskTabs">${tabs.map(([key,name,n])=>btn('taskGroup:'+key,name+' '+n,'plain '+(taskScope===key?'sel':''))).join('')}</div>`:''}
- <div class="tasksList">${tasks.map(t=>`<div class="task ${t.done?'struck':''}"><input aria-label="完成 ${esc(t.title)}" data-task="${t.id}" type="checkbox" ${t.done?'checked':''}>
+ ${weekTask()}<div class="tasksList">${tasks.map(t=>`<div class="task ${t.done?'struck':''}"><input aria-label="完成 ${esc(t.title)}" data-task="${t.id}" type="checkbox" ${t.done?'checked':''}>
  ${btn(t.job?'openTask:'+t.id:'task:'+t.id,`<span>${t.due&&t.due!==today()?'<em class="'+(t.due<today()&&!t.done?'urgent':'')+'">'+(t.due<today()&&!t.done?'逾期 ':'')+md(t.due)+'</em>':''}${esc(t.title)}</span>`,'plain tasktxt')}
  ${icon('task:'+t.id,'es','编辑待办',16,'pencil')}</div>`).join('')||'<small class="quietTask">'+(taskScope==='today'?'今天没有待办，可以安排一次口语练习。':'这里还没有任务。')+'</small>'}</div>
  ${db.tasks.some(t=>t.done)&&taskScope!=='later'?btn('clearTasks','清除已完成','text clear'):''}</section>`
@@ -2031,6 +2217,7 @@ function oralExport(){
    const edit=writingFor(q,j);
    if(edit.draft||edit.memo)lines.push([j.name+'　'+pad(q.n)+'　'+q.title,'企业版　'+edit.draft,'本企业复盘　'+edit.memo].join('\n\n'))
   }
+  const fit=db.speaking['firm-'+j.id+':fit'];if(fit&&(fit.draft||fit.memo))lines.push([j.name+'　人物像',j.persona?.question,fit.draft,fit.memo].filter(Boolean).join('\n\n'))
   const r=db.speaking['firm-'+j.id];if(r&&(r.draft||r.memo))lines.push([j.name+'　企业志望理由',r.draft,r.memo].filter(Boolean).join('\n\n'))
  }
  dl('我的面试口语稿-'+today()+'.txt','\uFEFF'+lines.join('\n\n──────────\n\n'),'text/plain;charset=utf-8')
@@ -4391,6 +4578,12 @@ function act(action,a,b){
  case 'category':section=a;updateRows();$('[data-act="category:'+a+'"]')?.focus({preventScroll:true});break;
  case 'quick':quickMenu(a);break;
  case 'persona':showPersona(a);break;
+ case 'copyTrait':copy(job(a).persona.samples[Number(b)].ja);break;
+ case 'week':showWeek(a);break;
+ case 'weekConfig':weekConfig();break;
+ case 'weekPool':showPool();break;
+ case 'logApply':logApply(a,b);break;
+ case 'unlog':unlog(a);break;
  case 'editFit':editPersona(a);break;
  case 'copyFit':copyPersona(a);break;
  case 'fitRound':practicePersona(a);break;
@@ -4448,7 +4641,7 @@ document.addEventListener('change',e=>{
  if(el.dataset.stage){changeStage(el);return}
  if(el.id==='filter'){section='all';filter=Number(v);if(view==='jobs')$('#filter').parentElement.childNodes[1].textContent=filter<0?'筛选':stages[filter];updateRows()}
  if(el.id==='esJob')go('es',v);
- if(el.id==='stage'){cur().stage=Number(v);finish('已更新阶段')}
+ if(el.id==='stage'){const logged=markStage(cur(),Number(v));finish(logged?'已记录今日投递':'已更新阶段')}
  if(el.id==='allDates'){showAll=el.checked;render()}
  if(el.id==='file'){restoreFile(el.files[0]);el.value=''}
  if(el.dataset.task){task(el.dataset.task).done=el.checked;save();render();$('[data-task="'+el.dataset.task+'"]')?.focus({preventScroll:true})}

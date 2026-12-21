@@ -1461,3 +1461,101 @@ dialog.fitModal .panelhead{padding:14px 24px;border-bottom:1px solid #ebeff5}
  .btn.fit-row{font-size:12px;gap:3px;padding-inline:5px}
  .pipeline .fit-row svg{width:14px}
 }
+
+/* Examples remain grouped by the exact keyword in the company record. */
+.traitExamples>small,.wkSheet>small,.wkPool>small{display:block;line-height:1.65;color:#5d708b;margin:4px 0 9px}
+.traitExamples details{border:1px solid #e4ebf5;border-radius:10px;margin-top:6px;background:#fcfdff}
+.traitExamples details[open]{background:#f3f7ff;border-color:#d8e6fd}
+.traitExamples summary{display:flex;align-items:center;justify-content:space-between;color:#215598;font-size:14px;font-weight:620;padding:9px 13px;line-height:1.55;cursor:pointer;list-style:none}
+.traitExamples summary:after{content:'';flex:0 0 7px;height:7px;border:solid #5d7fab;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px 14px}
+.traitExamples details[open] summary:after{transform:rotate(225deg);margin-top:6px}
+.traitExamples details>div{padding:0 13px 7px}
+.traitExamples details p{margin:0;line-height:1.8;font-size:14px;color:#17385e}
+.traitExamples .btn.text{padding:3px 2px;font-size:12px;min-height:25px;margin:4px 0 0 auto;display:flex}
+.sampleFields textarea{line-height:1.7;padding:8px}
+.wkSetup{text-align:right;margin:-10px 0 10px}
+.wkBanner,.wkHead,.wkActions,.wkProgress>div:first-child,.wkControls,.wkLog>div,.wkPoolTop,.wkCounts,.wkCandidate,.wkCandidate>div:last-child,.wkNav,.wkNav>div,.wkStamp,.wkStamp>span,.wkSummary>div:first-child{display:flex;align-items:center;gap:12px}
+.wkBanner{margin:0 0 18px;padding:17px 23px;display:grid;grid-template-columns:auto minmax(160px,1.3fr) minmax(160px,1fr) auto;gap:clamp(20px,3.3vw,56px);background:linear-gradient(102deg,#fafdff,#fff 54%);border:1px solid #dce7fa}
+.wkHead h3,.wkSheet h3,.wkPool h3{font-size:16px;margin:0;color:#112c4f;font-weight:650;line-height:1.55}
+.wkHead small,.wkHint small,.wkSheet small,.wkPool small,.wkTask small,.wkStamp{font-size:12px;display:block;line-height:1.6;color:#647994}
+.wkHead small,.wkHint small{margin-top:2px}
+.wkCal{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#e7f0ff;color:#235fd8}
+.wkProgress>div:first-child,.wkLog>div,.wkPoolTop,.wkCandidate,.wkNav,.wkStamp{justify-content:space-between}
+.wkProgress strong,.wkSummary strong{font-size:23px;color:#1a56d3;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.wkProgress em{font-size:14px;font-style:normal;font-weight:550;color:#233f65}
+.wkProgress span{color:#8f540f;font-size:12px;background:#fff4de;border-radius:6px;padding:3px 7px;white-space:nowrap}
+.wkMeter{height:7px;border-radius:8px;background:#e7eef9;overflow:hidden;position:relative;margin-top:8px}
+.wkMeter i{display:block;height:100%;border-radius:8px;background:#316afa}
+.wkMeter.achieved i{background:#03977b}
+.wkMeter b{position:absolute;height:100%;width:2px;background:#7c96bd;top:0;border-left:1px solid white}
+.wkHint b{color:#15345c;font-size:14px;font-weight:600;line-height:1.55}
+.wkStamp{display:flex;background:#fbfcff;padding:6px 12px;border:1px solid #e3eaf5;border-radius:9px;font-size:13px;flex-wrap:wrap;gap:3px}
+.wkStamp>span{gap:5px;flex-wrap:wrap}
+.wkStamp b{color:#234060}
+.wkStamp .btn{font-size:13px}
+.wkActions{justify-content:flex-end;gap:9px}
+.btn.wkTask{display:flex;width:calc(100% - 36px);margin:10px 18px 4px;border-radius:10px;padding:10px 11px;background:#eff6ff;gap:10px;text-align:left;color:#194faa;justify-content:flex-start;white-space:normal}
+.wkTask>svg:last-child{margin-left:auto}
+.wkTask small{font-weight:400}
+dialog.weekModal{width:min(668px,calc(100% - 24px))}
+.weekModal .dbody{display:block;padding:0 22px 22px;overflow-wrap:anywhere}
+.wkNav,.wkPoolTop{padding:5px 0 11px}
+.wkNav>div{gap:5px;font-size:14px}
+.wkNav .btn,.wkPoolTop .btn{padding:4px;font-size:13px}
+.wkSummary{background:#f3f7ff;padding:16px 18px;border-radius:13px}
+.wkSummary>div:first-child{flex-wrap:wrap;color:#576c87;font-size:13px;gap:6px 10px}
+.wkSummary b{margin-left:auto;color:#225aba;font-weight:580}
+.wkSummary small{margin-top:7px}
+.wkSummary .wkMeter{margin-top:10px}
+.wkGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 6px}
+.wkGrid>div{padding:8px 0 6px;text-align:center;display:grid;gap:3px;border:1px solid #e4ebf5;border-radius:10px;color:#355271}
+.wkGrid>div.isToday{border-color:#3772f0;background:#f4f9ff;color:#1856c9}
+.wkGrid b,.wkGrid em{font-size:12px;font-style:normal;font-weight:520}
+.wkGrid strong{font-size:18px}
+.wkGrid em{color:#0a7c6a}
+.wkControls{margin:15px 0;flex-wrap:wrap}
+.wkLog{border-top:1px solid #e2eaf4;padding-top:14px}
+.wkLog>div,.wkCandidate{padding:11px 0;border-bottom:1px solid #edf1f7;font-size:14px}
+.wkLog>div span,.wkCandidate>div:first-child{min-width:0}
+.wkLog>div .btn,.wkCandidate>div:last-child{flex-shrink:0;font-size:13px}
+.wkLog small{margin-top:5px}
+.wkPool p,.wkSheet p{margin:0;font-size:13px;line-height:1.65;color:#4a607d}
+.wkPool h3,.wkLog>p{margin-top:17px}
+.wkPool h3{font-size:14px;color:#335883;padding:8px 10px;background:#f3f7fd;border-radius:8px}
+.wkCounts{margin:12px 0 6px}
+.wkCounts b{font-size:13px;font-weight:550;padding:4px 9px;color:#096e5d;background:#e4f8f1;border-radius:6px}
+.wkCounts b+b{color:#895509;background:#fff2da}
+.wkCandidate>div:first-child .btn{font-weight:600;min-height:22px;text-align:left;white-space:normal;line-height:1.55;padding:0;margin-bottom:4px}
+.wkCandidate .btn svg{flex-shrink:0}
+.wkCandidate:last-of-type{margin-bottom:14px}
+@media(max-width:970px){
+ .wkBanner{grid-template-columns:1fr 1fr;gap:12px 24px;padding:15px 18px}
+ .wkHint{padding-left:52px}
+ .wkHint b{font-size:13px}
+}
+@media(max-width:600px){
+ .wkBanner{gap:13px 12px;padding:14px;grid-template-columns:1fr 1fr;margin-bottom:13px}
+ .wkHead h3{font-size:15px}
+ .wkCal{display:none}
+ .wkProgress>div:first-child{gap:3px;flex-wrap:wrap}
+ .wkProgress span{font-size:10px;padding:2px 4px}
+ .wkProgress strong{font-size:20px}
+ .wkProgress em{font-size:12px}
+ .wkHint,.wkActions{grid-column:1/-1;padding:0}
+ .wkHint{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 5px}
+ .wkHint small,.wkHead small{font-size:11px}
+ .wkActions{justify-content:space-between;border-top:1px solid #e4ebf7;padding-top:6px}
+ .wkActions .btn{font-size:13px}
+ .weekModal .dbody{padding:0 13px 16px}
+ .wkNav,.wkNav>div{gap:1px;flex-wrap:wrap}
+ .wkNav>div{font-size:12px}
+ .wkNav .icon{width:24px;min-height:30px}
+ .wkSummary{padding:12px}
+ .wkSummary b{margin-left:0}
+ .wkGrid{gap:3px}
+ .wkGrid>div{border-radius:7px}
+ .wkGrid b,.wkGrid em,.wkGrid small{font-size:10px}
+ .wkGrid strong{font-size:16px}
+ .wkCandidate{flex-wrap:wrap;gap:3px}
+ .wkCandidate>div:last-child{margin-left:auto}
+}
