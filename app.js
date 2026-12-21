@@ -652,14 +652,14 @@ function privateControls(){
 }
 function exitTemporary(){
  ask('退出临时手帖？','请先导出需要保留的修改。退出将清除此标签页的临时记录，并返回原手帖。',()=>{
-  try{sessionStorage.removeItem(KEY);location.reload()}catch{toast('无法清理临时记录，请检查浏览器设置。')}
+  try{sessionStorage.removeItem(KEY);sessionStorage.removeItem(deepBank.key);location.reload()}catch{toast('无法清理临时记录，请检查浏览器设置。')}
  },'确认退出')
 }
 function startBlank(){
- ask('从空白开始？','当前浏览器中的手帖将被清空，包括资料、企业、待办与练习记录。请先导出需要保留的修改。空白手帖仍可使用 27 道虚构示例题。',()=>{
+ ask('从空白开始？','当前浏览器中的手帖将被清空，包括资料、企业、待办、练习记录与深挖题库。请先导出手帖和独立的深挖题库。空白手帖仍可使用 27 道虚构示例题。',()=>{
    try{
     if(temporary||localStorage.getItem(KEY)!==saved||conflict)return toast('当前手帖已更新，请刷新后重试。');
-    localStorage.setItem(KEY,JSON.stringify({...fresh(),jobs:[],tasks:[]}));location.reload()
+    localStorage.setItem(KEY,JSON.stringify({...fresh(),jobs:[],tasks:[]}));localStorage.removeItem(deepBank.key);location.reload()
    }catch{toast('未能写入，请检查浏览器设置。')}
  },'清空并开始')
 }
@@ -681,6 +681,7 @@ async function restoreFile(file){
     if(priorTab)dl('临时手帖-'+today()+'.json',priorTab,'application/json');
     if(keep&&prior)dl('原手帖-'+today()+'.json',prior,'application/json');
     (keep?localStorage:sessionStorage).setItem(KEY,text);
+    sessionStorage.removeItem(deepBank.key);
     if(keep)sessionStorage.removeItem(KEY);
     location.reload()
    }catch{toast('浏览器存储不可用或空间不足，请检查浏览器设置。')}
@@ -3536,6 +3537,94 @@ const liveSpeech=(()=>{
 })();
 
 
+// Private interview packs are separate from profile and application records.
+const deepBank=(()=>{
+ const key=KEY+'.deep.v1',format='shukatsu-deep-v1';
+ let current=null,savedPack=null;
+ function parse(obj){
+  const ensure=value=>{if(!value)throw Error('题库格式有误，请选择导出的深挖题库 JSON。')};
+  function str(t,max){ensure(typeof t==='string'&&t.trim()&&t.length<=max);return t.trim()}
+  function words(xs){ensure(Array.isArray(xs)&&xs.length<=30);return xs.map(x=>str(x,100))}
+  ensure(obj?.format===format&&Array.isArray(obj.groups)&&obj.groups.length>0&&obj.groups.length<=50);
+  const groups=obj.groups.map(g=>{
+   ensure(Array.isArray(g?.questions)&&g.questions.length>0&&g.questions.length<=30);
+   const questions=g.questions.map(q=>str(q,350));
+   ensure(new Set(questions).size===questions.length);
+   const tags=g.tags??questions.map(()=>[]);
+   ensure(Array.isArray(tags)&&tags.length===questions.length);
+   return {title:str(g.title,100),questions,tags:tags.map(words),links:words(g.links??[]),priority:g.priority===true}
+  });
+  return {format,groups}
+ }
+ try{
+  savedPack=storeDB().getItem(key);
+  if(savedPack)current=parse(JSON.parse(savedPack))
+ }catch{}
+ const total=pack=>pack.groups.reduce((n,g)=>n+g.questions.length,0);
+ function replace(next){
+  const store=storeDB();
+  if(savedPack!==store.getItem(key))throw Error('题库已在其他标签页更新，请刷新后再操作。');
+  const raw=next?JSON.stringify(next):null;
+  if(raw)store.setItem(key,raw);else store.removeItem(key);
+  savedPack=raw;current=next
+ }
+ function install(file,ready){
+  if(!file)return;
+  if(file.size>1024*1024)return toast('题库超过 1 MB，请检查文件。');
+  file.text().then(raw=>{
+   const next=parse(JSON.parse(raw.replace(/^\uFEFF/,'')));
+   const top=next.groups.find(g=>g.priority)||next.groups[0];
+   dialog('导入深挖题库',`<div class="deepIntro"><b>${next.groups.length} 组 · ${total(next)} 题</b>
+   <p lang="ja">${esc(top.title)}</p><small>${temporary?'仅保存在当前临时手帖。':'单独保存在此浏览器，原有口语题、企业和 ES 均保留。'}${current?'将替换现有深挖题库，请先导出需要保留的题目。':''} 文件由此页面在本机读取。</small></div>`,()=>{
+    try{replace(next)}catch(e){return toast(e.name==='Error'?e.message:'保存失败，请检查浏览器存储权限和空间。')}
+    box.close();ready();toast('已导入 '+total(next)+' 道深挖题')
+   },current?'替换深挖题库':'导入并查看')
+  }).catch(e=>toast(e.name==='Error'?e.message:'无法读取题库，请检查 JSON 文件。'))
+ }
+ function manage(pick){
+  const rows=current?.groups.map((g,i)=>`<details ${g.priority?'open':''}><summary><span>${pad(i+1)}</span><b lang="ja">${esc(g.title)}</b><small>${g.questions.length} 题</small></summary>
+   ${g.questions.map((q,k)=>`<button type="button" data-deep="${i}.${k}"><span>${pad(k+1)}</span><span lang="ja">${esc(q)}</span>${ic('arrow',15)}</button>`).join('')}</details>`).join('')||'';
+  dialog('深挖题库',`<div class="deepIntro"><b>${current?current.groups.length+' 组 · '+total(current)+' 题':'导入个人深挖题，按主题练习'}</b>
+   <small>${current?'展开主题，点击任意一道题从这里开始。':'选择深挖题库 JSON，保留已有的开场题和练习记录。'}${temporary?'仅此标签页可用。':'题库单独保存在此浏览器，请单独导出备份。'}</small>
+   <div class="row wraprow">${btn('coach:deepImport',ic('upload',15)+(current?'更换题库':'选择深挖题库文件'),'primary')}${current?btn('coach:deepExport','导出题库')+btn('coach:deepRemove','移除题库','text'):''}</div>
+   <input type="file" hidden accept=".json,application/json" id="deepFile"></div><div class="deepList">${rows}</div>`);
+  $('#deepFile').onchange=e=>{const file=e.target.files[0];e.target.value='';install(file,()=>pick(preferred(),0))};
+  $('.deepList').onclick=e=>{
+   const item=e.target.closest('[data-deep]');if(!item)return;
+   const [i,k]=item.dataset.deep.split('.').map(Number);box.close();pick(i,k)
+  }
+ }
+ const preferred=()=>Math.max(0,current?.groups.findIndex(g=>g.priority)??0);
+ const linked=title=>current?.groups.find(g=>g.links.includes(title));
+ const norm=x=>x.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'');
+ function next(g,start,turns,ordered,strict){
+  if(!g)return null;
+  const used=new Set(turns.map(t=>norm(t.question)));
+  const answer=norm(turns.at(-1).answer).replace(/エーアイ|エイアイ/g,'ai').replace(/アイティー?/g,'it').replace(/エスイー/g,'se');
+  let best=null,score=-1;
+  for(let k=0;k<g.questions.length;k++){
+   const i=(k+start)%g.questions.length,q=g.questions[i];
+   if(used.has(norm(q)))continue;
+   let weight=0;
+   if(!ordered)for(const t of g.tags[i]){
+    const word=norm(t),pos=answer.lastIndexOf(word);
+    if(word&&pos>=0)weight+=1+Math.min(5,word.length)*.2+pos/Math.max(answer.length,1)
+   }
+   if(weight>score){best=q;score=weight}
+  }
+  if(!best||(!strict&&score<=0))return null;
+  return {question:best,engine:score>0?'专题追问':'按题序深挖',evidence:''}
+ }
+ function remove(done){
+  ask('移除深挖题库？','只清除此浏览器中的深挖题，不影响手帖和口语题库。请确认已保存题库文件。',()=>{
+   try{replace(null);done();toast('已移除深挖题库')}catch{toast('无法移除，请刷新后重试。')}
+  },'移除')
+ }
+ function backup(){if(current)dl('深挖题库-'+today()+'.json',JSON.stringify(current,null,2),'application/json')}
+ return {manage,backup,remove,next,preferred,linked,key,get groups(){return current?.groups||[]},get count(){return current?total(current):0}}
+})();
+
+
 // Audio, transcript and model output live only for this page session. No storage writes.
 const coachUI=(()=>{
  let s=null,health=null,probing=false,run=0,abort=null,mic=null,ticker=null;
@@ -3543,7 +3632,7 @@ const coachUI=(()=>{
  const active=()=>view==='practice'&&speechMode==='ai'&&!mock;
  const button=(id,label,cl='sub',title='')=>btn('coach:'+id,label,cl,title);
  const make=(company='',n=1,cap=3,read=true,auto=false)=>({
-  company,n,cap,read,auto,turns:[],next:'',evidence:'',draft:'',error:'',status:'',report:null,seconds:0,started:0,source:'',retry:''
+  company,n,cap,read,auto,deep:-1,start:0,ordered:false,turns:[],next:'',evidence:'',draft:'',error:'',status:'',report:null,seconds:0,started:0,source:'',retry:''
  });
 
  let voiceMode=true,rapid=true,localeState='',modelReady='',talkVoice='',gap=1650,liveTimer,voiceTimeout,reviewController=null;
@@ -3726,7 +3815,45 @@ const coachUI=(()=>{
   return r.insight?`<section class="aiInsight"><b>AI 面试官点评 · Qwen3</b><p>${esc(r.insight)}</p><small>仅采纳符合真实经历的建议。</small></section>`:`<small>${esc(r.reason||'按本轮原话整理的内容与日语建议。')}</small>`
  }
 
+ const group=()=>deepBank.groups[s?.deep];
+ const connected=()=>!group()&&s?.n?deepBank.linked(bank[s.n-1]?.title):null;
+ function chooseGroup(i,k=0){
+  if(locked()||s.report)return;
+  hush();
+  const g=deepBank.groups[i];
+  s.deep=g?i:-1;s.start=g?.questions[k]?k:0;
+  s.cap=g?Math.min(g.questions.length,[1,3,5,g.questions.length].includes(s.cap)?s.cap:3):Math.max(2,Math.min(5,s.cap));
+  s.error='';render()
+ }
+ function topicOptions(dis,qs){
+  const g=group(),list=deepBank.groups,link=connected();
+  const tool=button('deepManage',list.length?'查看全部 '+deepBank.count+' 题':'导入深挖题库','text');
+  const select=list.length?`<div class="deepSource" role="group" aria-label="面试题库">${button('standard','常规面试','plain '+(!g?'picked':''))}${button('special','深挖专题','plain '+(g?'picked':''))}</div>`:'';
+  const topic=`<label class="field"><span>开场题</span><select id="aiTopic" ${dis}>${opts(qs,s.n)}</select></label>`;
+  const deep=g?`<label class="field"><span>深挖主题</span><select id="deepGroup" lang="ja" ${dis}>${opts(list.map((row,i)=>[i,(row.priority?'★ ':'')+pad(i+1)+'　'+row.title]),s.deep)}</select></label>
+    <label class="field"><span>从哪一题开始</span><select id="deepStart" lang="ja" ${dis}>${opts(g.questions.map((q,k)=>[k,pad(k+1)+'　'+q]),s.start)}</select></label>
+    <div class="deepOrder"><span>追问顺序</span><div role="group" aria-label="追问顺序">${button('order:smart','结合回答','plain '+(!s.ordered?'picked':''))}${button('order:fixed','按原顺序','plain '+(s.ordered?'picked':''))}</div></div>`:'';
+  return `<section class="deepShelf">${select}${g?deep:topic}
+    <div class="between deepLinks"><small>${g?(g.priority?'重点 · ':'')+'本组 '+g.questions.length+' 题':link&&(voiceMode||rapid)?'关联 '+link.questions.length+' 道深挖题':list.length?list.length+' 组专题':'自选追问'}</small>${tool}</div></section>`
+ }
+ function countOptions(dis){
+  const size=group()?.questions.length;
+  const choices=size?[...new Set([1,3,5,size].filter(n=>n<=size))]:[2,3,4,5];
+  return `<div class="aiCount"><span>面试长度</span><div role="group" aria-label="面试题数">${choices.map(n=>`<button type="button" data-act="coach:count:${n}" aria-pressed="${s.cap===n}" ${dis}>${size===n?'全组 '+n:n+' 题'}</button>`).join('')}</div></div>`
+ }
+ function newRound(){
+  const previous=s;
+  s=make(previous.company,previous.n,previous.cap,previous.read,previous.auto);
+  s.deep=previous.deep;s.start=previous.start;s.ordered=previous.ordered
+ }
+ function followTopic(turns){
+  const g=group();
+  if(g)return deepBank.next(g,s.start,turns,s.ordered,true);
+  return (s.live||rapid)?deepBank.next(connected(),0,turns,false,false):null
+ }
  function opening(){
+  const g=group();
+  if(g)return {title:g.title,prompt:g.questions[s.start],tip:''};
   return s.n?bank[s.n-1]:firmCard(job(s.company))
  }
  function question(){return s.next||opening().prompt}
@@ -3753,12 +3880,12 @@ const coachUI=(()=>{
     <div class="between"><h2>面试设置</h2>${badge()}</div>
     <label class="field"><span>目标企业</span><select id="aiCompany" ${dis}>${opts([['','通用面试'],...db.jobs.map(x=>[x.id,x.name])],s.company)}</select></label>
     ${j?`<small class="aiRole" lang="ja">${ic('case',14)}${esc(j.role||j.name)}</small>`:''}
-    <label class="field"><span>开场题</span><select id="aiTopic" ${dis}>${opts(qs,s.n)}</select></label>
-    <div class="aiCount"><span>面试长度</span><div role="group" aria-label="面试题数">${[2,3,4,5].map(n=>`<button type="button" data-act="coach:count:${n}" aria-pressed="${s.cap===n}" ${dis}>${n} 题</button>`).join('')}</div></div>
+    ${topicOptions(dis,qs)}
+    ${countOptions(dis)}
     ${voiceMode?showLiveOptions(s.status?'disabled':''):`<div class="aiPrefs">
     <label><input id="aiRead" type="checkbox" ${s.read?'checked':''}>自动朗读日语追问</label>
     <label><input id="aiAuto" type="checkbox" ${s.auto?'checked':''}>转写完成后自动提交</label>
-    <label class="field"><span>追问方式</span><select id="replyType" ${s.status?'disabled':''}><option value="fast" ${rapid?'selected':''}>即时语义追问</option><option value="deep" ${rapid?'':'selected'}>Qwen3 自由生成 · 较慢</option></select></label>
+    ${group()?'':`<label class="field"><span>追问方式</span><select id="replyType" ${s.status?'disabled':''}><option value="fast" ${rapid?'selected':''}>即时语义追问</option><option value="deep" ${rapid?'':'selected'}>Qwen3 自由生成 · 较慢</option></select></label>`}
     </div>`}
     <div class="aiModel"><div class="between"><b>面试方式</b>${button('models','管理模型','text')}</div><small id="modelInfo"></small></div>
     <div class="aiPrivacy">${ic('info',16)}<span>${voiceMode?'开始对话后，提问时关麦，回答时自动开麦。暂停对话或切换标签页可关麦。':'点「开始回答」才会录音。'} 语音和文字均在浏览器内处理。</span></div>
@@ -3783,10 +3910,10 @@ const coachUI=(()=>{
   const i=s.turns.length,lockedNow=s.status?'disabled':'',last=i+1>=s.cap;
   const finished=last?'生成面试复盘':'提交并追问';
   return `<section class="card aiInterview">
-    <div class="between aiStep"><div class="row"><span class="aiFace">${ic('spark',21)}</span><h2>AI 面试官</h2></div><div class="row"><div class="aiSteps">${Array.from({length:s.cap},(_,n)=>`<i class="${n<i?'done':n===i?'current':''}"></i>`).join('')}</div><small>第 ${i+1} / ${s.cap} 题</small></div></div>
+    <div class="between aiStep"><div class="row"><span class="aiFace">${ic('spark',21)}</span><h2>AI 面试官</h2></div><div class="row"><div class="aiSteps ${s.cap>5?'many':''}">${Array.from({length:s.cap},(_,n)=>`<i class="${n<i?'done':n===i?'current':''}"></i>`).join('')}</div><small>第 ${i+1} / ${s.cap} 题</small></div></div>
     ${switcher()}
     <div class="aiQuestion" aria-live="polite">
-     <div class="between"><b>${i?'追问 '+i+'　·　'+esc(s.engine):'开场题'}${!i?'　·　'+esc(opening().title):''}</b>${!s.status?aiPlay('prompt','朗读题目'):''}</div>
+     <div class="between"><b>${group()?'深挖 '+pad(group().questions.indexOf(question())+1)+'　·　'+esc(group().title):i?'追问 '+i+'　·　'+esc(s.engine):'开场题'}${!i&&!group()?'　·　'+esc(opening().title):''}</b>${!s.status?aiPlay('prompt','朗读题目'):''}</div>
      <p lang="ja">${esc(question())}</p>
      ${s.evidence?`<small class="aiQuote">根据你的回答「<span lang="ja">${esc(s.evidence)}</span>」</small>`:''}
     </div>
@@ -3818,7 +3945,7 @@ const coachUI=(()=>{
  }
  function page(){
   if(!s)s=make(cur()?.id||'',oralId);
-  if(!job(s.company)&&s.company)s=make('',s.n||1,s.cap,s.read,s.auto);
+  if(!job(s.company)&&s.company)s=make('',s.n||1,Math.min(5,s.cap),s.read,s.auto);
   const restart=locked()||s.report;
   return `<div class="heading oralTop aiTop"><div><h1>面试练习</h1>${practiceSwitch()}</div>
    <div class="row">${restart?button('reset',ic('refresh',15)+'重新设置'):'<span class="aiLabel">'+ic('mic',16)+'日语语音面试</span>'}</div></div>
@@ -3832,17 +3959,19 @@ const coachUI=(()=>{
  let mode='auto',installing=false,speechReady=false;
  function feedback(msg){const el=$('#aiProgress');if(el)el.textContent=msg}
  function modelLabel(){
+  if(group())return '专题就绪';
   if(voiceMode||rapid)return fastInterview.ready?'即时追问就绪':modelReady==='no'?'规则练习':'准备语义模型…';
   return mode==='quick'?'规则练习':browserText.ready?'Qwen3 · 就绪':health?'规则练习':'检查模型…'
  }
  function paintHealth(){
   const el=$('#aiHealth');if(!el)return;
-  el.className='coachHealth '+((voiceMode||rapid)?fastInterview.ready?'online':'':browserText.ready&&mode!=='quick'?'online':'');
+  el.className='coachHealth '+(group()?'online':(voiceMode||rapid)?fastInterview.ready?'online':'':browserText.ready&&mode!=='quick'?'online':'');
   el.innerHTML='<i></i><span>'+modelLabel()+'</span>';
   const b=$('[data-act="coach:models"]');
   if(b){b.disabled=!!s.status||!health;b.textContent=browserText.ready?'管理模型':'添加 Qwen3'}
   const desc=$('#modelInfo');
-  if(desc&&(voiceMode||rapid))desc.textContent=(modelReady==='no'?'语义资源未能加载，暂用规则追问。': '根据回答语义即时选取日语追问。')+(browserText.ready&&mode==='auto'?'Qwen3 在面试后补充点评。':'复盘按回答原文提供建议。');
+  if(desc&&group())desc.textContent=(s.ordered?'按题库顺序提问，到组尾后从第一题继续。':'根据回答中的关键词优先选择本组相关问题，未匹配时按题序继续。')+(browserText.ready&&mode==='auto'?'Qwen3 在面试后补充点评。':'');
+  else if(desc&&(voiceMode||rapid))desc.textContent=(modelReady==='no'?'语义资源未能加载，暂用规则追问。': '根据回答语义即时选取日语追问。')+(browserText.ready&&mode==='auto'?'Qwen3 在面试后补充点评。':'复盘按回答原文提供建议。');
   else if(desc)desc.textContent=browserText.ready&&mode==='auto'?'AI 生成日语追问和面试点评，规则检查用词和句式。':'当前按关键词和回答结构追问，复盘提供用词和内容建议。'
  }
  async function probe(){
@@ -3896,6 +4025,7 @@ const coachUI=(()=>{
  }
  async function call(op,data,signal){
   if(op==='transcribe')return browserVoice.transcribe(data,signal,feedback);
+  if(op==='follow'){const question=followTopic(data.turns);if(question)return question}
   if(op==='follow'&&(s.live||rapid))return fastInterview.follow(data.context,data.turns);
   if(!health&&!probing)await probe();
   if(signal.aborted)throw new DOMException('取消','AbortError');
@@ -3904,6 +4034,7 @@ const coachUI=(()=>{
  function controls(){
   if(!active()||!s||s.report)return;
   document.querySelectorAll('.talkModes button,#talkDelay,#callVoice,#replyType,#aiAuto,#aiRead').forEach(b=>b.disabled=!!s.status);
+  document.querySelectorAll('.deepShelf button,#deepGroup,#deepStart').forEach(b=>b.disabled=locked());
   if(voiceMode){
    const b=$('[data-act="coach:dialogue"]');
    if(b){
@@ -4056,7 +4187,7 @@ const coachUI=(()=>{
   const doOpen=()=>{
    resetOral();mock=null;
    if(id&&s?.report)reviewController?.abort();
-   if(id||!s||!locked()&&!s.report&&!active())s=make(id||cur()?.id||'',id?0:oralId||1,s?.cap,s?.read,s?.auto);
+   if(id||!s||!locked()&&!s.report&&!active())s=make(id||cur()?.id||'',id?0:oralId||1,s?.deep>=0?3:s?.cap,s?.read,s?.auto);
    speechMode='ai';view='practice';render();window.scrollTo(0,0)
   };
   if(id&&s&&locked()&&s.company!==id)return ask('切换目标企业？','这会清空当前 AI 面试的问答和复盘。',doOpen,'切换');
@@ -4067,6 +4198,13 @@ const coachUI=(()=>{
   if(what==='open'||what==='company')return open(value);
   if(!s||!active())return;
   switch(what){
+   case 'deepManage':if(!locked()&&!s.report)deepBank.manage(chooseGroup);break;
+   case 'deepImport':$('#deepFile')?.click();break;
+   case 'deepExport':return deepBank.backup();
+   case 'deepRemove':return deepBank.remove(()=>chooseGroup(-1));
+   case 'special':if(!group()&&!locked())chooseGroup(deepBank.preferred());break;
+   case 'standard':if(group()&&!locked())chooseGroup(-1);break;
+   case 'order':if(!locked()){s.ordered=value==='fixed';render()}break;
    case 'mode':if(!s.status){hush();voiceMode=value==='0';s.error='';render()}break;
    case 'pack':return installPack();
    case 'dialogue':return beginTalk();
@@ -4089,7 +4227,7 @@ const coachUI=(()=>{
    case 'copy':copy(s.report.example);break;
    case 'play':return say(value);
    case 'count':if(!locked()){s.cap=Number(value);render()}break;
-   case 'reset':ask('重新设置面试？','本轮问答和复盘会清空。需要保留时，请先导出复盘。',()=>{leave();reviewController?.abort();s=make(s.company,s.n,s.cap,s.read,s.auto);render();window.scrollTo(0,0)},'重新开始');break;
+   case 'reset':ask('重新设置面试？','本轮问答和复盘会清空。需要保留时，请先导出复盘。',()=>{leave();reviewController?.abort();newRound();render();window.scrollTo(0,0)},'重新开始');break;
   }
  }
  document.addEventListener('input',e=>{
@@ -4105,10 +4243,12 @@ const coachUI=(()=>{
   const t=e.target;
   if(t.id==='callVoice'){talkVoice=t.value;return}
   if(t.id==='talkDelay'){gap=+t.value;return}
-  if(t.id==='replyType'){rapid=t.value==='fast';paintHealth();if(rapid)checkVoice();return}
+  if(t.id==='replyType'){rapid=t.value==='fast';render();return}
   if(t.id==='aiRead'){s.read=t.checked;if(!s.read)hush();return}
   if(t.id==='aiAuto'){s.auto=t.checked;render();return}
   if(locked())return;
+  if(t.id==='deepGroup')return chooseGroup(+t.value);
+  if(t.id==='deepStart')return chooseGroup(s.deep,+t.value);
   if(t.id==='aiCompany'){hush();s.company=t.value;if(!s.n&&!s.company)s.n=1;render()}
   if(t.id==='aiTopic'){hush();s.n=Number(t.value);render()}
  });
@@ -4255,4 +4395,4 @@ let lastTick=japan();
 setInterval(()=>{let now=japan();if(now!==lastTick&&['home','calendar','jobs'].includes(view)&&!box.open&&!menuAnchor&&!document.activeElement?.matches('input,textarea,select,button:focus-visible')){lastTick=now;render()}},15000);
 
 
-if(location.hash==='#ai')coachUI.action('open');
+if(location.hash==='#ai'||location.hash==='#deep'){coachUI.action('open');if(location.hash==='#deep')coachUI.action(deepBank.count?'special':'deepManage')}

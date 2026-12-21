@@ -1340,3 +1340,28 @@ dialog:has(#mockMethod) .firmTools b{font-size:13px;font-weight:550}
  .callOptions .between{font-size:12px;flex-wrap:wrap;gap:3px}
  .callOptions .between small{font-size:11px}
 }
+
+.deepShelf,.deepIntro,.deepList{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.deepShelf{grid-column:1/-1;min-width:0}
+.deepShelf .field{min-width:0}
+.deepSource,.deepOrder>div{display:flex;gap:3px;padding:3px;border-radius:10px;background:#eef3fa}
+.deepSource button,.deepOrder button{flex:1;min-height:32px;font-size:13px;border-radius:8px;color:#536886;padding:4px;font-weight:540}
+.deepSource button.picked,.deepOrder button.picked{color:#2157dc;background:white;box-shadow:0 1px 4px #20366519;font-weight:650}
+.deepOrder{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:550}
+.deepOrder>div{flex:1}.deepOrder button{font-size:12px;min-height:28px}
+.deepLinks{gap:6px;margin-top:-4px}.deepLinks small,.deepLinks .btn{font-size:12px}
+.deepShelf button:disabled{opacity:.68}
+.deepIntro{margin-bottom:16px;line-height:1.7;gap:8px}.deepIntro small{line-height:1.7}
+.deepList{gap:9px}
+.deepList details{border:1px solid #dce5f3;border-radius:12px;overflow:hidden}
+.deepList summary,.deepList button{display:flex;align-items:center;gap:11px;padding:13px 14px;line-height:1.65;color:#223e63;cursor:pointer;text-align:left}
+.deepList summary{background:#f4f7fc;font-size:14px}.deepList summary small{margin-left:auto;flex:none}
+.deepList summary span,.deepList button span:first-child{font-size:12px;color:#5374ac;flex:none;font-variant-numeric:tabular-nums}
+.deepList summary b,.deepList button span[lang]{min-width:0;overflow-wrap:anywhere}
+.deepList button{width:100%;border-top:1px solid #e6edf6;font-size:14px}
+.deepList button svg{margin-left:auto;flex:none}
+.deepList button:hover,.deepList summary:hover,.deepList button:focus-visible{background:#ecf4ff;color:#2557d8}
+.aiSteps.many i{width:11px}.aiQuestion .aiPlay{flex-shrink:0}
+.aiSettings:has(.deepSource){gap:14px}
+@media(max-width:860px){.deepShelf{gap:9px}.deepShelf:has(.deepSource){grid-template-columns:repeat(2,minmax(0,1fr))}.deepSource,.deepOrder,.deepLinks,.deepShelf .field:only-of-type{grid-column:1/-1}.aiSettings .aiCount:has(button:nth-child(4)){grid-column:1/-1}}
+@media(max-width:620px){.aiSteps.many{display:none}.deepList button,.deepList summary{gap:7px;padding:11px 9px}.deepShelf:has(#deepGroup){grid-template-columns:minmax(0,1fr)}.aiQuestion .between{gap:5px}}
