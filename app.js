@@ -755,7 +755,7 @@ function checkBackup(input) {
   }
   function readDate(d) {
     record(d, '日程');
-    expect(isJSTMinute(d.at), '日本时间');
+    expect(isEventAt(d.at), '日本日期或时间');
     return {
       id: unique(d.id, eventIDs), title: str(d.title, '日程标题'), at: d.at,
       source: str(d.source, '日程来源'), url: url(d.url), alt: flag(d.alt), done: flag(d.done)
@@ -844,6 +844,15 @@ function isJSTMinute(at) {
   return Number.isFinite(probe.getTime()) && probe.toISOString().slice(0, 16) === at;
 }
 
+// A date-only deadline has no known wall-clock time. Keep it that way on export.
+function isEventAt(at) {
+  return typeof at === 'string' && isJSTMinute(at.length === 10 ? at + 'T00:00' : at);
+}
+
+function eventStamp(at) {
+  return at.length === 10 ? at + ' 时刻未定' : at.replace('T', ' ');
+}
+
 function makeICS(items) {
   const escapeText = s => String(s).replace(/[\u0000-\u0009\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
     .replace(/[\\,;]/g, ch => '\\' + ch).replace(/\r\n?|\n/g, '\\n');
@@ -868,12 +877,13 @@ function makeICS(items) {
     'TZOFFSETFROM:+0900', 'TZOFFSETTO:+0900', 'TZNAME:JST', 'END:STANDARD', 'END:VTIMEZONE'
   ];
   for (const d of items) {
-    if (!isJSTMinute(d.at)) throw new Error('日程时间有误，请先检查截止日期。');
-    const summary = escapeText(d.job.name + ' · ' + d.title + ' 截止');
+    if (!isEventAt(d.at)) throw new Error('日程时间有误，请先检查截止日期。');
+    const allDay = d.at.length === 10;
+    const summary = escapeText(d.job.name + ' · ' + d.title + (allDay ? ' 截止（时刻未定）' : ' 截止'));
     const uid = encodeURIComponent(d.job.id) + '.' + encodeURIComponent(d.id) + '@shukatsu.local';
     lines.push('BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + stamp,
-      'DTSTART;TZID=Asia/Tokyo:' + d.at.replace(/[-:]/g, '') + '00',
-      'DURATION:PT1M', 'TRANSP:TRANSPARENT', 'CLASS:PRIVATE', 'SUMMARY:' + summary);
+      allDay ? 'DTSTART;VALUE=DATE:' + d.at.replaceAll('-', '') : 'DTSTART;TZID=Asia/Tokyo:' + d.at.replace(/[-:]/g, '') + '00',
+      allDay ? 'DURATION:P1D' : 'DURATION:PT1M', 'TRANSP:TRANSPARENT', 'CLASS:PRIVATE', 'SUMMARY:' + summary);
     // Only include the source page, without login information, query parameters or fragments.
     let href = '';
     try {
@@ -881,8 +891,8 @@ function makeICS(items) {
       if (u.protocol === 'https:' || u.protocol === 'http:') href = u.origin + u.pathname;
     } catch {}
     if (href) lines.push('URL:' + href);
-    lines.push('DESCRIPTION:' + escapeText('日本时间（JST） ' + d.at.replace('T', ' ') + (href ? '\n' + href : '')));
-    for (const offset of ['-P1D', '-PT1H']) {
+    lines.push('DESCRIPTION:' + escapeText('日本时间（JST） ' + eventStamp(d.at) + (href ? '\n' + href : '')));
+    for (const offset of allDay ? ['-P1D'] : ['-P1D', '-PT1H']) {
       lines.push('BEGIN:VALARM', 'TRIGGER:' + offset, 'ACTION:DISPLAY', 'DESCRIPTION:' + summary, 'END:VALARM');
     }
     lines.push('END:VEVENT');
@@ -1178,9 +1188,11 @@ const fld=(label,content,cl='')=>`<label class="field ${cl}"><span>${label}</spa
 const input=(name,val='',attrs='')=>`<input name="${name}" value="${esc(val)}" ${attrs}>`;
 const pad=x=>String(x).padStart(2,'0'), dateStr=d=>d.toISOString().slice(0,10), japan=()=>new Date(Date.now()+32400000).toISOString().slice(0,16),today=()=>japan().slice(0,10),dow=d=>'日一二三四五六'[new Date(d.slice(0,10)+'T00:00:00Z').getUTCDay()], stamp=()=>japan().replace('T',' ');
 const dayGap=d=>Math.round((Date.parse(d.slice(0,10))-Date.parse(today()))/86400000);
-const md=d=>d.slice(5,10).replace('-','/'), hm=d=>d.slice(11,16);
+const md=d=>d.slice(5,10).replace('-','/'), hm=d=>d.slice(11,16)||'时刻未定';
 const dd=d=>d.slice(0,4)+' 年 '+Number(d.slice(5,7))+' 月 '+Number(d.slice(8,10))+' 日';
-const overdue=e=>e.at<=japan(), soon=e=>!overdue(e)&&dayGap(e.at)<=3;
+const overdue=e=>e.at.length===10?e.at<today():e.at<=japan(), soon=e=>!overdue(e)&&dayGap(e.at)<=3;
+// Keep timed appointments visible before untimed items on the same day.
+const eventOrder=(a,b)=>a.at.slice(0,10).localeCompare(b.at.slice(0,10))||b.at.length-a.at.length||a.at.localeCompare(b.at);
 const isActive=j=>j.stage<7;
 const when=e=>overdue(e)?'已过期':['今天','明天','后天'][dayGap(e.at)]||dayGap(e.at)+' 天后';
 let toastTimer;
@@ -1216,8 +1228,8 @@ async function copy(txt){
  catch{dialog('请手动复制',`<textarea rows="9" autofocus>${esc(txt)}</textarea>`);$('dialog textarea').select()}
 }
 const job=id=>db.jobs.find(j=>j.id===id),task=id=>db.tasks.find(t=>t.id===id);
-const next=j=>isActive(j)?j.dates.filter(d=>!d.alt&&!d.done).sort((a,b)=>Number(overdue(a))-Number(overdue(b))||a.at.localeCompare(b.at))[0]:null;
-function events(all=false){return db.jobs.flatMap(job=>job.dates.map(d=>({...d,job}))).filter(d=>all||isActive(d.job)&&!d.done&&!d.alt).sort((a,b)=>a.at.localeCompare(b.at))}
+const next=j=>isActive(j)?j.dates.filter(d=>!d.alt&&!d.done).sort((a,b)=>Number(overdue(a))-Number(overdue(b))||eventOrder(a,b))[0]:null;
+function events(all=false){return db.jobs.flatMap(job=>job.dates.map(d=>({...d,job}))).filter(d=>all||isActive(d.job)&&!d.done&&!d.alt).sort(eventOrder)}
 const badge=j=>`<span class="badge st${j.stage}">${stages[j.stage]}</span>`;
 const tabs=[['home','grid','今日概览'],['jobs','case','投递管理'],['calendar','cal','选考日历'],['es','es','ES 工坊'],['practice','mic','面试练习']];
 let view='home',backView='home',backJob=null,backQ=0,selected=db.jobs[0]?.id,filter=-1,query='',desc=false,month=today().slice(0,7),focusDate=today(),showAll=false,qIndex=0,storyId='chrome',question=0,side='tip';
@@ -1262,7 +1274,7 @@ function hero(){
  let title=e?.title.length>14?e.title.slice(0,12)+'…':e?.title, diff=e&&dayGap(e.at);
  let target=e?'detail:'+e.job.id:'jobs',label=e?'查看投递详情':'查看投递进度';
  if(e&&/ES/i.test(title)&&e.job.es.length){target='editES:'+e.job.id+':'+Math.max(0,e.job.es.findIndex(q=>!q.text.trim()));label=e.job.es.some(q=>q.text)?'继续写 ES':'开始写 ES'}
- if(e)summary+=`，${esc(short)} ${esc(title)}${diff<2?' 将于 <b>'+when(e)+' '+hm(e.at)+'</b> 截止':' 还有 <b>'+diff+'</b> 天截止'}`;
+ if(e)summary+=`，${esc(short)} ${esc(title)}${e.at.length===10?' <b>'+when(e)+'</b> 截止，时刻未定':diff<2?' 将于 <b>'+when(e)+' '+hm(e.at)+'</b> 截止':' 还有 <b>'+diff+'</b> 天截止'}`;
  else if(events().length)summary+=`，有 ${events().length} 项过期日程待核对`;
  return `<section class="hero"><div class="intro"><div class="date">${ic('cal',17)} ${dd(today())}<i></i>星期${dow(today())}</div>
  <h1>${greet}，${esc(db.profile.name)}<span class="sun">${h<5||h>=18?evening:sun}</span></h1>
@@ -1305,7 +1317,7 @@ const onList=()=>db.jobs.filter(j=>match(j,query)&&(filter<0||j.stage===filter))
 function filteredList(){
  return onList().filter(j=>section==='all'||groupOf(j)===section).sort((a,b)=>{
   let x=next(a),y=next(b);
-  if(x&&y)return Number(overdue(x))-Number(overdue(y))||x.at.localeCompare(y.at)*(desc?-1:1);
+  if(x&&y)return Number(overdue(x))-Number(overdue(y))||eventOrder(x,y)*(desc?-1:1);
   return !x-!y
  })
 }
@@ -1323,12 +1335,13 @@ function stageButton(j){
 }
 function deadline(j,e){
  if(!e)return `<span class="deadline muted">—</span>`;
- const date=`<time datetime="${e.at}+09:00">${e.at.slice(0,4)!==today().slice(0,4)&&view==='jobs'?'<span class="deadlineYear">'+e.at.slice(0,4)+'/</span>':''}${md(e.at)} <span>${hm(e.at)}</span></time>`;
- return `<span class="deadline ${soon(e)||overdue(e)?'urgent':''}" title="${esc(e.title)} · ${e.at.replace('T',' ')} JST">${date}<small>${soon(e)?ic('clock',12):''}${e.source==='虚构示例'?when(e)+' · 示例':e.source==='平台'?'<span class="dependent">'+when(e)+' · </span>待核实':when(e)}</small></span>`
+ const date=`<time datetime="${e.at}${e.at.length===10?'':'+09:00'}">${e.at.slice(0,4)!==today().slice(0,4)&&view==='jobs'?'<span class="deadlineYear">'+e.at.slice(0,4)+'/</span>':''}${md(e.at)} <span>${hm(e.at)}</span></time>`;
+ return `<span class="deadline ${soon(e)||overdue(e)?'urgent':''}" title="${esc(e.title)} · ${eventStamp(e.at)} JST">${date}<small>${soon(e)?ic('clock',12):''}${e.source==='虚构示例'?when(e)+' · 示例':e.source==='平台'?'<span class="dependent">'+when(e)+' · </span>待核实':when(e)}</small></span>`
 }
 const popupTrigger=j=>`<button type="button" class="btn icon menuButton" data-act="quick:${j.id}" aria-label="${esc(j.name)} · 快捷操作" title="快捷操作" aria-expanded="false">${ic('dots',18)}</button>`;
 function companyRow(j){
- const e=next(j),milestone=e?.title||(j.stage===8?'已暂缓':isActive(j)?'待确认':'—');
+ const e=next(j),hint=j.group?.match(/【节点·([^】\r\n]+)】/)?.[1].trim()||'';
+ const milestone=e?.title||Array.from(hint).slice(0,24).join('')||(j.stage===8?'已暂缓':isActive(j)?'待确认':'—');
  return `<div class="tr entry" data-id="${j.id}"><button class="nameHit" data-act="detail:${j.id}" title="${esc(j.name+' · '+j.role)}">${identity(j)}</button>${stageButton(j)}
  <span class="milestone">${esc(milestone)}</span>${deadline(j,e)}${view==='jobs'?`${personaEntry(j)}<div class="lineActions">${icon('editES:'+j.id,'es','编辑 ES',17)}${icon('newDate:'+j.id,'cal','添加日程',17)}</div>`:''}${popupTrigger(j)}</div>`
 }
@@ -1439,7 +1452,7 @@ ${j.es.map((q,i)=>(i+1)+'. '+q.title+'（'+(q.min?q.min+'～':'')+q.max+'字'+(q
 function calendarPage(){
  const list=events(showAll),onDay=list.filter(e=>e.at.startsWith(focusDate));
  const nextDay=list.find(e=>e.at.slice(0,10)>focusDate&&!e.done&&!e.alt&&isActive(e.job));
- const others=list.filter(e=>!e.at.startsWith(focusDate)).sort((a,b)=>Number(overdue(a))-Number(overdue(b))||a.at.localeCompare(b.at));
+ const others=list.filter(e=>!e.at.startsWith(focusDate)).sort((a,b)=>Number(overdue(a))-Number(overdue(b))||eventOrder(a,b));
  const sub=nextDay?btn('day:'+nextDay.at.slice(0,10),'下一项 '+md(nextDay.at)+ic('right',15),'text'):'';
  return `<div class="heading"><div><h1>选考日历</h1><p>日本时间（JST） · ${list.filter(e=>e.at.startsWith(month)).length} 项日程在 ${+month.slice(5)} 月</p></div><div class="row">${btn('ics',ic('download')+'导出日历') }${btn('newDate',ic('plus')+'添加日程','primary')}</div></div>
  <div class="layout agenda">
@@ -1455,7 +1468,7 @@ function calendarPage(){
 function detailPage(){
  const j=cur();
  const rank=d=>d.done?3:d.alt?2:overdue(d)?1:0;
- const dates=[...j.dates].sort((a,b)=>rank(a)-rank(b)||a.at.localeCompare(b.at));
+ const dates=[...j.dates].sort((a,b)=>rank(a)-rank(b)||eventOrder(a,b));
  const stepNames=['方向','业务','比较','岗位','贡献','ES','反问'];
  const filled=studyPrompts.map((p,i)=>!!j.study[i]?.trim());
  const steps=studyPrompts.map((p,i)=>`<button type="button" class="studyStop ${filled[i]?'hasNote':''}" data-study-jump="${i}" aria-controls="studyNote${i}" aria-label="${p.title}${filled[i]?'，有笔记':''}" title="${p.title}">
@@ -1537,20 +1550,34 @@ const jobOpts=id=>opts(db.jobs.map(j=>[j.id,j.name+(j.role?' · '+j.role:'')]),i
 const delBtn=act=>btn(act,ic('trash',16)+'删除','text danger');
 const urlField=(label,val)=>fld(label,input('url',val,'type="url" placeholder="https://"'));
 function validUrl(s){if(!s)return true;if(safeURL(s)&&!new URL(s).username&&!new URL(s).password)return true;toast('请填写不含登录信息的 http 或 https 网址');return false}
-const dateField=at=>fld('截止时间（JST）',input('at',at,'type="datetime-local" min="1900-01-01T00:00" max="9999-12-31T23:59" '+(at?'required':'')));
+const dateField=at=>`<div class="two">
+ ${fld('截止日期（JST）',input('at',at.slice(0,10),'type="date" min="1900-01-01" max="9999-12-31" '+(at?'required':'')))}
+ ${fld('时刻（可选）',input('clock',at.slice(11),'type="time" step="60"'))}
+ </div><div class="row"><small>时刻未定时请留空。</small><button type="button" class="btn text" data-clear-clock>清除时刻</button></div>`;
+box.addEventListener('click',e=>{
+ if(!e.target.closest('[data-clear-clock]'))return;
+ const clock=box.querySelector('input[name=clock]');
+ clock.value='';clock.focus()
+});
+function readEventAt(form){
+ const {at,clock}=form;
+ delete form.clock;
+ return clock ? at+'T'+clock : at;
+}
 const titleField=title=>fld('节点名称',input('title',title,'maxlength="60" placeholder="例如 ES 提交" '+(title?'required':'')));
 function editJob(id){
  let orig=job(id),j=orig||{id:keyID(),stage:0,story:'chrome',links:[],study:[],es:formES(),dates:[],ask:''};
  dialog(orig?'编辑企业':'添加企业',`<div class="two">${fld('企业名称',input('name',j.name,'autofocus required maxlength="80"'))}${fld('职位',input('role',j.role,'maxlength="100"'))}
  ${fld('批次或渠道',input('group',j.group,'placeholder="例如 新卒採用"'))}${fld('当前阶段',`<select name="stage">${opts(stages.map((s,i)=>[i,s]),j.stage)}</select>`)}</div>
  ${urlField('申请入口',j.url)}
- ${!orig?`<div class="two">${titleField('')}${dateField('')}</div>`:''}
+ ${!orig?titleField('')+dateField(''):''}
  ${fld('申请资格与注意事项',`<textarea name="note" rows="3">${esc(j.note)}</textarea>`)}
  ${fld('关联经历',`<select name="story">${storyOpts(j.story)}</select>`)}
  ${fld('ES 切入点',`<textarea name="tip" rows="2">${esc(j.tip)}</textarea>`)}`,f=>{
  f.name=f.name.trim();if(!f.name)return toast('请填写企业名称');
  if(!validUrl(f.url))return;
- if(!orig&&(!!f.at!==!!f.title?.trim()||f.at&&!isJSTMinute(f.at)))return toast('请同时填写节点名称和截止时间，或同时留空');
+ if(!orig)f.at=readEventAt(f);
+ if(!orig&&(!!f.at!==!!f.title?.trim()||f.at&&!isEventAt(f.at)))return toast('请同时填写节点名称和截止日期，或同时留空');
  if(!orig&&f.at)j.dates.push({id:keyID(),title:f.title.trim(),at:f.at,source:'个人记录',url:f.url,done:false,alt:false});
  delete f.title;delete f.at;markStage(j,Number(f.stage));delete f.stage;Object.assign(j,f);
  if(!orig){db.jobs.unshift(j);query='';filter=-1}
@@ -1560,12 +1587,13 @@ function editJob(id){
 }
 function editDate(id,did){
  if(!db.jobs.length)return editJob();
- let orig=job(id)?.dates.find(d=>d.id===did),d=orig||{id:keyID(),title:'',at:(id?today():focusDate)+'T12:00',url:'',source:'个人记录',done:false,alt:false};
+ let orig=job(id)?.dates.find(d=>d.id===did),d=orig||{id:keyID(),title:'',at:id?today():focusDate,url:'',source:'个人记录',done:false,alt:false};
  dialog(orig?'编辑日程':'添加日程',`${orig?'<h3>'+esc(job(id).name)+'</h3>':fld('关联企业',`<select name="job">${jobOpts(id||selected)}</select>`)}
  ${titleField(d.title)}${dateField(d.at)}${urlField('来源链接（可选）',d.url)}
  <label class="checkrow"><input name="alt" type="checkbox" ${d.alt?'checked':''}>备选批次，不加入提醒和导出</label>
  <label class="checkrow"><input name="done" type="checkbox" ${d.done?'checked':''}>已完成</label>`,f=>{
- if(!f.title.trim()||!isJSTMinute(f.at))return toast('请填好名称和日期');
+ f.at=readEventAt(f);
+ if(!f.title.trim()||!isEventAt(f.at))return toast('请填好名称和日期');
  if(!validUrl(f.url))return;
  if(d.at!==f.at||d.url!==f.url||d.title!==f.title)d.source='个人记录';
  Object.assign(d,{title:f.title.trim(),at:f.at,url:f.url,alt:!!f.alt,done:!!f.done});
@@ -1588,7 +1616,7 @@ function editTask(tid,id){
 function alerts(){let es=events();dialog('日程提醒',`<small>日本时间 · 待核实的时间请以 MyPage 为准。</small><div>${es.map(e=>eventRow(e,true)).join('')||'<p>当前没有待办日程。</p>'}</div>${btn('calendar','进入选考日历 '+ic('arrow'),'primary')}`)}
 function ics(){
  let es=events().filter(d=>!overdue(d));if(!es.length)return toast('没有可导出的未来日程');
- dialog('导出日历',`<p>导出 ${es.length} 项跟进中的日程，文件含企业和节点名称。请导入个人日历。提醒设在截止前 1 天和 1 小时，实际提醒取决于日历客户端。</p><div>${es.map(e=>`<div class="exportline">${esc(e.job.name+' · '+e.title)}<small>${e.at.replace('T',' ')} JST ${e.source==='平台'?'· 待核对':''}</small></div>`).join('')}</div><small>日后更改手帖不会同步到已导入的日历。</small>`,()=>{box.close();dl('就活日程-'+today()+'.ics',makeICS(es),'text/calendar;charset=utf-8')},'下载 .ics')
+ dialog('导出日历',`<p>导出 ${es.length} 项跟进中的日程，文件含企业和节点名称。时刻未定的日程按全天导出，提前 1 天提醒。已定时刻的日程还会提前 1 小时提醒。实际提醒取决于日历客户端。</p><div>${es.map(e=>`<div class="exportline">${esc(e.job.name+' · '+e.title)}<small>${eventStamp(e.at)} JST ${e.source==='平台'?'· 待核对':''}</small></div>`).join('')}</div><small>日后更改手帖不会同步到已导入的日历。</small>`,()=>{box.close();dl('就活日程-'+today()+'.ics',makeICS(es),'text/calendar;charset=utf-8')},'下载 .ics')
 }
 
 
@@ -2377,7 +2405,7 @@ function wpRows(j,kind,event,target){
 }
 function openWorkPlan(jobId,eventId){
  if(!db.jobs.length){toast('请先添加一家企业');return}
- const byJob=j=>isActive(j)?j.dates.filter(d=>!d.done&&!d.alt&&!overdue(d)).sort((a,b)=>a.at.localeCompare(b.at)):[];
+ const byJob=j=>isActive(j)?j.dates.filter(d=>!d.done&&!d.alt&&!overdue(d)).sort(eventOrder):[];
  let current=job(jobId)||events().find(d=>!overdue(d))?.job||db.jobs.find(isActive)||db.jobs[0];
  let scheduled,rows=[],kind,target,manualDay=wpShift(today(),7);
  const drafts=new Map();
@@ -2396,7 +2424,7 @@ function openWorkPlan(jobId,eventId){
  function selectJob(preferred){
   const available=byJob(current);
   const key=available.find(d=>d.id===preferred)?.id||available[0]?.id||'';
-  eventList.innerHTML=opts([...available.map(d=>[d.id,d.at.replace('T',' ')+' · '+d.title]),['','自定目标日期']],key);
+  eventList.innerHTML=opts([...available.map(d=>[d.id,eventStamp(d.at)+' · '+d.title]),['','自定目标日期']],key);
   selectEvent()
  }
  function selectEvent(){
@@ -2418,7 +2446,7 @@ function openWorkPlan(jobId,eventId){
   rows=drafts.get(key)||wpRows(current,kind,scheduled,target);
   drafts.set(key,rows);
   const valid=scheduled?.source==='平台'?' · 请先核对平台日期':'';
-  const whenText=dayGap(target)===0?(scheduled?'今天 '+hm(scheduled.at)+' 到期，请注意剩余时间':'目标是今天，请确认剩余时间'):'还有 '+dayGap(target)+' 天，建议提前一天完成';
+  const whenText=dayGap(target)===0?(scheduled?.at.length===10?'今天截止，时刻未定，请尽快核对':scheduled?'今天 '+hm(scheduled.at)+' 到期，请注意剩余时间':'目标是今天，请确认剩余时间'):'还有 '+dayGap(target)+' 天，建议提前一天完成';
   const notes=studyPrompts.filter((p,i)=>current.study[i]?.trim()).length;
   const progress=kind==='es'?'ES 草稿 '+current.es.filter(q=>q.text.trim()).length+' / '+current.es.length:'企业笔记 '+notes+' / '+studyPrompts.length;
   $('#wpNote').innerHTML=`<div class="wpSummary">${ic('clock',17)}<span>${whenText}${valid}</span><b>${progress}</b></div>`;
